@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Libro de Calificaciones | Instituto Nueva Colombia</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --selva:#123528; --selva-2:#1f4d3a; --hoja:#4f9d69; --hoja-clara:#8fc99a;
+    --rio:#2c7da0; --rio-claro:#a9d6e5; --sol:#e8a33d; --sol-fuerte:#c9821f;
+    --arena:#f6f0df; --tierra:#5b3a29; --achiote:#b6472f; --blanco:#fffdf7;
+    --sombra: 0 8px 24px rgba(18,53,40,.18);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background: radial-gradient(circle at 15% 8%, rgba(143,201,154,.35), transparent 45%),
+      radial-gradient(circle at 90% 85%, rgba(44,125,160,.25), transparent 50%), var(--arena);
+    font-family: "Segoe UI", "Trebuchet MS", system-ui, -apple-system, sans-serif;
+    color:var(--tierra); display:flex; justify-content:center; padding:14px 10px 40px;
+  }
+  .app{ width:100%; max-width:760px; }
+  .cabecera{
+    background: linear-gradient(135deg, var(--selva) 0%, var(--selva-2) 100%);
+    color:var(--blanco); border-radius:16px; padding:14px 16px; box-shadow:var(--sombra);
+    position:relative; overflow:hidden;
+  }
+  .cabecera::after{ content:""; position:absolute; right:-30px; top:-30px; width:120px; height:120px;
+    border-radius:50%; background:radial-gradient(circle, rgba(232,163,61,.35), transparent 70%); }
+  .marca{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; opacity:.8; }
+  .titulo{ font-family: Georgia, "Palatino Linotype", serif; font-size: 21px; margin:3px 0 0; }
+  .subtitulo{ font-size:12.5px; opacity:.9; margin-top:3px;}
+  .barra-nav{ display:flex; gap:6px; margin-top:12px; flex-wrap:wrap; }
+  .barra-nav button{
+    background:rgba(255,255,255,.14); color:var(--blanco); border:1px solid rgba(255,255,255,.3);
+    border-radius:8px; padding:6px 9px; font-size:11.5px; cursor:pointer; font-weight:600;
+  }
+  .barra-nav button.activo{ background:var(--sol); color:var(--selva); border-color:var(--sol); }
+  .tarjeta{ background:var(--blanco); border-radius:16px; margin-top:14px; padding:18px 16px;
+    box-shadow:var(--sombra); border:1px solid #e8dfc7; }
+  h2.seccion{ font-family:Georgia,serif; color:var(--selva); font-size:19px; margin:0 0 6px; }
+  .desc{ font-size:13px; color:#8a7859; margin:0 0 14px; line-height:1.4; }
+  .pantalla{ text-align:center; padding:6px 2px; }
+  .pantalla .icono-grande{ font-size:44px; line-height:1; margin-bottom:6px; }
+  .grid-opciones{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:16px 0; }
+  @media (max-width:480px){ .grid-opciones{ grid-template-columns:1fr; } }
+  .tarjeta-opcion{
+    background:var(--arena); border:2px solid #e6dcc3; border-radius:12px; padding:16px 12px;
+    cursor:pointer; text-align:center; font-size:15px; font-weight:700; color:var(--selva);
+  }
+  .tarjeta-opcion:hover{ border-color:var(--rio); background:var(--blanco); }
+  .campo-input, .campo-select{
+    width:100%; padding:9px 10px; font-size:14px; border:2px solid #e6dcc3; border-radius:8px;
+    background:var(--arena); color:var(--tierra); font-family:inherit;
+  }
+  .campo-input:focus, .campo-select:focus{ outline:none; border-color:var(--rio); background:var(--blanco); }
+  .fila-agregar{ display:flex; gap:8px; margin-bottom:14px; }
+  .fila-agregar input{ flex:1; }
+  .lista-estudiantes{ display:grid; gap:8px; margin-bottom:10px; }
+  .est-item{ display:flex; align-items:center; justify-content:space-between; background:var(--arena);
+    border:1px solid #e6dcc3; border-radius:10px; padding:9px 12px; font-size:14.5px; }
+  .est-item button{ background:none; border:none; color:var(--achiote); font-size:16px; cursor:pointer; }
+  .btn{ border:none; border-radius:10px; padding:11px 16px; font-size:14px; font-weight:700; cursor:pointer;
+    display:inline-flex; align-items:center; gap:6px; }
+  .btn-sol{ background:var(--sol); color:var(--selva); }
+  .btn-rio{ background:var(--rio); color:var(--blanco); }
+  .btn-fantasma{ background:transparent; color:var(--selva); border:2px solid var(--selva); }
+  .btn-peque{ padding:7px 12px; font-size:12.5px; }
+  .fila-botones{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .tarjeta-estudiante{ border:1px solid #e6dcc3; border-radius:12px; padding:12px 14px; margin-bottom:12px; background:#fffdfa; }
+  .tarjeta-estudiante .nombre-est{ font-weight:700; color:var(--selva); font-size:15px; margin-bottom:8px; }
+  .campo-fila{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; }
+  .campo-fila label{ font-size:11px; font-weight:700; color:var(--selva); display:block; margin-bottom:3px; }
+  .nota-mostrada{ font-size:12.5px; margin-top:4px; font-weight:700; }
+  .nota-verde{ color:var(--hoja); }
+  .nota-roja{ color:var(--achiote); }
+  .nota-gris{ color:#aaa; }
+  table.resumen{ width:100%; border-collapse:collapse; font-size:12px; }
+  table.resumen th{ background:var(--selva); color:var(--blanco); padding:6px 4px; text-align:left; }
+  table.resumen td{ padding:6px 4px; border-bottom:1px solid #eee0c0; }
+  table.resumen tr:nth-child(even){ background:#f8f3e3; }
+  .final-verde{ color:var(--hoja); font-weight:700; }
+  .final-roja{ color:var(--achiote); font-weight:700; }
+  .pie{ text-align:center; font-size:11px; color:#8a7859; margin-top:14px; }
+  .enlace-volver{ display:inline-block; margin-top:8px; font-size:12px; color:var(--rio); cursor:pointer; text-decoration:underline; }
+  .aviso{ background:#fff4da; border:1px solid var(--sol); border-radius:10px; padding:10px 12px; font-size:12.5px; margin-bottom:12px; }
+  .chip-clase{ background:var(--arena); border:1px solid #e6dcc3; border-radius:999px; padding:6px 11px; font-size:11.5px; font-weight:600; color:var(--selva); cursor:pointer; }
+  .chip-clase.activo{ background:var(--sol); border-color:var(--sol); color:var(--selva); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="cabecera">
+    <div class="marca">Instituto Nueva Colombia · Puerto Asís, Putumayo</div>
+    <h1 class="titulo">📊 Libro de Calificaciones</h1>
+    <div class="subtitulo" id="subtitulo-header">Selecciona ciclo y materia para empezar</div>
+    <div class="barra-nav" id="barra-nav" style="display:none;"></div>
+  </header>
+  <main class="tarjeta" id="tarjeta"></main>
+  <div class="pie">Las notas se calculan aplicando las tablas de la Guía de Calificación del Docente. Los datos se guardan en este navegador — usa siempre el mismo dispositivo, y exporta un respaldo de vez en cuando.</div>
+</div>
+
+<script id="datos-guia-docente" type="application/json">
+{"matematicas":{"3":{"cicloRomano":"III","grados":"6° y 7°","duracionClase":"90 minutos (bloque completo, una sola asignatura)","duracionMin":90,"modulos":[{"nombre":"Pensamiento numérico","icono":"🔢","estandar":"Interpreto y utilizo los números racionales (fracción, decimal, porcentaje) y sus operaciones para resolver problemas de la vida cotidiana.","introduccion":"En la tienda comunitaria de la vereda, don Alberto necesita repartir 3/4 de un bulto de arroz entre 4 familias por igual. ¿Cómo puede saber cuánto le corresponde a cada una sin desperdiciar nada? Este módulo te da las herramientas para resolver este tipo de situaciones con fracciones, decimales y proporciones.","teorico":["Fracción: representa una parte de un todo, escrita como numerador/denominador.","Fracciones equivalentes: se obtienen multiplicando o dividiendo numerador y denominador por el mismo número.","Los decimales son otra forma de escribir una fracción (por ejemplo, 3/4 = 0.75).","El MCD (Máximo Común Divisor) sirve para simplificar fracciones; el mcm (mínimo común múltiplo) sirve para sumar fracciones con distinto denominador.","Proporcionalidad directa: cuando dos cantidades aumentan o disminuyen en la misma proporción (por ejemplo, el precio según la cantidad comprada)."],"ejemplo":"Repartir 3/4 de bulto entre 4 familias: 3/4 ÷ 4 = 3/16 de bulto para cada una.","practica":["Si en la finca se cosechan 2/3 de una hectárea de plátano y se vende la mitad de esa cosecha, ¿qué fracción del total se vendió?","Calcula el MCD y el mcm de 8 y 12, y explica en qué situación de tu vereda usarías cada uno.","Con tu CIPAS, inventen una situación de reparto (comida, terreno, dinero) usando fracciones y resuélvanla."],"objetivo":"Aplicar fracciones, MCD y mcm para resolver situaciones de reparto y proporción de la vida cotidiana.","materiales":["Celular o computador con Google Classroom","Cuaderno y lápiz","Opcional: semillas, fichas o granos para simular el ejemplo del reparto de arroz"],"activacion":"¿Alguna vez han tenido que repartir algo (comida, dinero, terreno) entre varias personas por igual? ¿Cómo lo hicieron?","dificultades":["Algunos estudiantes confunden el MCD (para simplificar) con el mcm (para sumar fracciones); usa siempre el mismo ejemplo de reparto para anclar cuál se usa en cada caso.","Si hay estudiantes con bases débiles en multiplicación/división, resuelve el ejemplo del bulto de arroz completo en el tablero antes de pasar a la práctica en CIPAS."],"momentos":[[0,10],[10,30],[30,65],[65,80],[80,90]],"enlaces":[["Julioprofe - Amplificación y simplificación de fracciones (YouTube)","https://www.youtube.com/watch?v=B_ANTCXvik0"],["Julioprofe - División de números fraccionarios (YouTube)","https://www.youtube.com/watch?v=od-OrEqF6rs"]]},{"nombre":"Pensamiento variacional","icono":"🔤","estandar":"Reconozco y describo patrones, y los utilizo para predecir y para plantear ecuaciones sencillas.","introduccion":"Un vivero de Puerto Asís siembra cada semana el doble de plántulas que la semana anterior, comenzando con 3. ¿Cuántas plántulas sembrará en la quinta semana? Descubrir el patrón te permitirá predecir el resultado sin tener que contar semana por semana.","teorico":["Un patrón o sucesión es una secuencia de números o figuras que sigue una regla.","El lenguaje algebraico traduce frases a expresiones con una letra (variable) que representa un número desconocido.","Una ecuación de primer grado es una igualdad con una incógnita que se resuelve despejando esa incógnita."],"ejemplo":"3, 6, 12, 24, 48 (la regla es multiplicar por 2). En la quinta semana se sembrarán 48 plántulas.","practica":["Completa el patrón 5, 10, 20, 40, __ y explica la regla que sigue.","Traduce a lenguaje algebraico: \"El triple de la edad de Camila más 2 años es igual a 20\", y resuelve la ecuación.","En CIPAS, inventen un patrón relacionado con algo de su vereda (siembra, turnos de agua, ventas) y compártanlo con otro grupo para que lo descifren."],"objetivo":"Reconocer patrones numéricos y plantear ecuaciones sencillas de primer grado para representar situaciones reales.","materiales":["Classroom","Cuaderno","Opcional: semillas o fichas para representar físicamente el patrón del vivero"],"activacion":"Si cada semana un vivero siembra el doble de plántulas que la semana anterior, empezando con 3, ¿cuántas creen que sembrará en la quinta semana? (que intenten intuirlo antes de calcular)","dificultades":["Suelen adivinar el siguiente término sin identificar la regla; pídeles siempre que digan la regla en palabras antes de calcular el número.","Al traducir del lenguaje cotidiano a una ecuación, muchos pierden el orden de las operaciones; usa el ejemplo de la edad de Camila para practicar paso a paso."],"momentos":[[0,10],[10,30],[30,65],[65,80],[80,90]],"enlaces":[["Julioprofe - Ecuaciones lineales, Ej. 1 a 3 (YouTube)","https://www.youtube.com/watch?v=qeKEA066OSs"],["Julioprofe - Ecuaciones lineales, Ej. 4 (YouTube)","https://www.youtube.com/watch?v=xeUWLZY4roM"]]},{"nombre":"Pensamiento espacial","icono":"📐","estandar":"Reconozco y aplico propiedades de las figuras planas y del plano cartesiano en la solución de problemas.","introduccion":"El colegio quiere ubicar en un plano los puntos exactos donde se sembrarán árboles frutales en el patio. ¿Cómo describimos con precisión la posición de cada árbol? Este módulo te enseña a usar el plano cartesiano y a reconocer las figuras geométricas que te rodean.","teorico":["Los polígonos se clasifican según su número de lados (triángulo, cuadrilátero, pentágono, hexágono...).","Los ángulos se clasifican en rectos (90°), agudos (menos de 90°) y obtusos (más de 90°).","El plano cartesiano tiene dos ejes (X y Y) que se cruzan en el origen (0,0); un punto se ubica con sus coordenadas (x,y).","Dos figuras son congruentes si son idénticas en forma y tamaño, y semejantes si tienen la misma forma pero distinto tamaño."],"ejemplo":"El punto (3,2) se ubica contando 3 unidades a la derecha del origen y 2 unidades hacia arriba.","practica":["Clasifica 4 objetos del salón o de tu casa según la forma poligonal que más se parezca.","Ubica en un plano cartesiano los puntos (2,3), (4,1) y (0,0), y une los puntos con líneas rectas.","Con tu CIPAS, midan los ángulos de una ventana, una puerta y un techo, y clasifíquenlos."],"objetivo":"Ubicar puntos en el plano cartesiano y clasificar polígonos y ángulos según sus propiedades.","materiales":["Classroom","Hojas cuadriculadas o cuaderno con cuadrícula","Regla","Opcional: transportador para medir ángulos reales del salón"],"activacion":"¿Qué figuras geométricas reconocen en la fachada del colegio o en objetos de su casa?","dificultades":["Confunden el orden de las coordenadas (x,y); usa la regla \"primero el pasillo (horizontal), luego el piso (vertical)\".","Clasificar polígonos por número de lados se mezcla con clasificar triángulos por sus lados; separa ambas clasificaciones claramente en el tablero."],"momentos":[[0,10],[10,30],[30,65],[65,80],[80,90]],"enlaces":[["Cómo dibujar ángulos en el plano cartesiano (YouTube)","https://www.youtube.com/watch?v=jlseMfZ41pU"],["Perímetro y área de polígonos en el plano cartesiano (YouTube)","https://www.youtube.com/watch?v=AVaDekWN3rA"]]},{"nombre":"Pensamiento métrico","icono":"📏","estandar":"Utilizo y relaciono el metro, el litro y el kilogramo, y calculo perímetros, áreas y volúmenes en situaciones reales.","introduccion":"Para cercar un terreno rectangular de la escuela de 8 m por 5 m, ¿cuántos metros de alambre se necesitan, y cuánta área quedará cercada? Este módulo te da las herramientas para responder este tipo de preguntas.","teorico":["Unidades de longitud (metro, centímetro, kilómetro), masa (kilogramo, gramo) y capacidad (litro, mililitro), y sus conversiones.","El perímetro es la suma de todos los lados de una figura.","El área del rectángulo es base × altura; la del cuadrado es lado × lado; la del triángulo es (base × altura)/2.","El volumen de un cubo es lado × lado × lado (lado³)."],"ejemplo":"Terreno de 8 m × 5 m: perímetro = 2×(8+5) = 26 m; área = 8×5 = 40 m².","practica":["Calcula el perímetro y el área del terreno del ejemplo.","Convierte 3.5 kg a gramos, y 2500 ml a litros.","Con tu CIPAS, midan un espacio real (salón, patio) y calculen su área y perímetro."],"objetivo":"Convertir unidades de medida y calcular perímetros y áreas de figuras planas en contextos reales.","materiales":["Classroom","Cinta métrica o metro de sastre","Calculadora","Cuaderno"],"activacion":"Si tuviéramos que cercar el patio de la escuela, ¿qué necesitaríamos saber primero?","dificultades":["La confusión más común es entre área y perímetro; refuerza con el ejemplo del terreno de la escuela, calculando ambos y comparando qué representa cada uno.","Las conversiones de unidades fallan cuando no identifican si multiplicar o dividir; ten siempre a la vista la misma tabla de conversión como referencia."],"momentos":[[0,10],[10,30],[30,65],[65,80],[80,90]],"enlaces":[["Conversión de unidades de medida, super fácil (YouTube)","https://www.youtube.com/watch?v=V_N_mALVOgM"],["Conversión de unidades de área, método de la escalera (YouTube)","https://www.youtube.com/watch?v=ENT9DEbfgAQ"]]},{"nombre":"Pensamiento aleatorio","icono":"🎲","estandar":"Interpreto y comparo información estadística, y calculo probabilidades simples en situaciones cotidianas.","introduccion":"El colegio quiere saber cuál es el deporte favorito de los estudiantes para organizar el descanso activo. ¿Cómo recolectamos y presentamos esa información de forma clara? Este módulo te enseña a organizar datos y a calcular probabilidades sencillas.","teorico":["Una encuesta permite recolectar información; los datos se organizan en tablas de frecuencia.","Los gráficos de barras y circulares permiten visualizar la información recolectada.","La moda es el dato que más se repite en un conjunto.","La probabilidad de un evento simple se calcula como (casos favorables) / (casos posibles)."],"ejemplo":"En una bolsa con 3 fichas rojas y 2 azules, la probabilidad de sacar una roja es 3/5.","practica":["Realiza una mini encuesta a 10 compañeros sobre su comida favorita y organiza los datos en una tabla de frecuencias.","Calcula la probabilidad de sacar una ficha roja de una bolsa con 3 rojas y 2 azules.","Con tu CIPAS, presenten los datos de su encuesta en un gráfico de barras hecho a mano o en Classroom."],"objetivo":"Recolectar y organizar datos, calcular medidas de tendencia central y probabilidades simples.","materiales":["Classroom","Bolsa con fichas de colores para el ejercicio de probabilidad","Cuaderno"],"activacion":"Si les preguntara cuál es el deporte favorito del curso, ¿cómo lo averiguaríamos y cómo lo mostraríamos en un solo gráfico?","dificultades":["Confunden la moda con \"la cantidad total de datos\"; refuerza que la moda es el valor que MÁS se repite, no cuántos datos hay en total.","Al calcular probabilidad, olvidan considerar TODOS los casos posibles, no solo los favorables; usa siempre la fracción completa (favorables/posibles)."],"momentos":[[0,10],[10,30],[30,65],[65,80],[80,90]],"enlaces":[["Media, mediana y moda - curso de estadística básica (YouTube)","https://www.youtube.com/watch?v=V-3IPTXKZL8"],["Repaso de estadística y probabilidad (YouTube)","https://www.youtube.com/watch?v=2tOJsnpRUfY"]]}]},"4":{"cicloRomano":"IV","grados":"8° y 9°","duracionClase":"90 minutos (bloque completo, una sola asignatura)","duracionMin":90,"modulos":[{"nombre":"Pensamiento numérico","icono":"🔢","estandar":"Utilizo números enteros, potenciación, radicación y notación científica para resolver problemas.","introduccion":"El termómetro registra -3°C en la madrugada en zona alta, y sube a 8°C al mediodía. ¿Cuál fue el cambio de temperatura? Trabajar con números enteros te permite resolver este tipo de preguntas con precisión.","teorico":["Los números enteros incluyen los positivos, los negativos y el cero; al sumar/restar/multiplicar/dividir hay reglas de signos que se deben respetar.","La potenciación es una multiplicación repetida (base elevada a un exponente); la radicación es la operación inversa.","La notación científica permite escribir números muy grandes o muy pequeños de forma compacta (a×10ⁿ)."],"ejemplo":"Cambio de temperatura: 8 - (-3) = 11°C de aumento.","practica":["Calcula el cambio de temperatura del ejemplo.","Calcula 3⁴ y √81.","Con tu CIPAS, escriban en notación científica la distancia aproximada de su vereda a la cabecera municipal en metros."],"objetivo":"Aplicar operaciones con números enteros, potenciación y radicación en problemas contextualizados.","materiales":["Classroom","Calculadora básica","Cuaderno"],"activacion":"Si en la madrugada hace -3°C y al mediodía sube a 8°C, ¿cuántos grados cambió la temperatura?","dificultades":["La regla de signos en la multiplicación/división de enteros se confunde fácilmente; usa el ejemplo de la temperatura (positivo=calor, negativo=frío) como ancla constante.","Confunden potenciación con multiplicar la base por el exponente; refuerza con ejemplos numéricos pequeños escritos paso a paso en el tablero."],"momentos":[[0,10],[10,30],[30,65],[65,80],[80,90]],"enlaces":[["Julioprofe - Potenciación de números enteros, Ej. 1-3 (YouTube)","https://www.youtube.com/watch?v=rhfNNh-alBI"],["Julioprofe - Radicación de números enteros, video 1 (YouTube)","https://www.youtube.com/watch?v=9rj5h_rDlNY"]]},{"nombre":"Pensamiento variacional","icono":"🔤","estandar":"Modelo situaciones con expresiones algebraicas, ecuaciones y sistemas, y reconozco la función lineal.","introduccion":"Dos rutas de transporte fluvial cobran tarifas distintas: una cobra $2.000 fijos + $500 por km, y la otra $1.000 fijos + $800 por km. ¿En qué distancia cuestan exactamente lo mismo? Los sistemas de ecuaciones te permiten resolver este tipo de comparaciones.","teorico":["Una expresión algebraica combina números, letras (variables) y operaciones; los términos semejantes se pueden sumar o restar entre sí.","Factorizar un trinomio como x²+bx+c consiste en buscar dos números que multiplicados den c y sumados den b.","Un sistema de dos ecuaciones se resuelve encontrando los valores que cumplen ambas ecuaciones al mismo tiempo (por ejemplo, sumando o igualando).","En la función lineal y=mx+b, m es la pendiente (qué tanto cambia y por cada unidad de x) y b es el punto donde la recta corta el eje Y."],"ejemplo":"Igualando 2000+500x = 1000+800x se obtiene x≈3.3 km, la distancia donde ambas tarifas coinciden.","practica":["Plantea y resuelve el sistema del ejemplo de las dos rutas de transporte.","Factoriza la expresión x² + 7x + 12.","Con tu CIPAS, comparen dos formas de pago o cobro que conozcan (ej. mototaxi vs. bote) y planteen cuándo conviene cada una."],"objetivo":"Resolver ecuaciones lineales, sistemas 2x2 y factorizar expresiones algebraicas sencillas.","materiales":["Classroom","Cuaderno","Calculadora"],"activacion":"Si una ruta de transporte cobra $2.000 fijos más $500 por km, y otra $1.000 fijos más $800 por km, ¿en qué momento cuestan exactamente lo mismo?","dificultades":["Al resolver sistemas de ecuaciones, muchos no saben qué método usar; enseña primero el de suma/resta con el ejemplo de las tarifas de transporte, más intuitivo.","En factorización, buscan los números por ensayo y error sin método; enseña a preguntarse primero \"¿qué dos números multiplicados dan c y sumados dan b?\"."],"momentos":[[0,10],[10,30],[30,65],[65,80],[80,90]],"enlaces":[["Julioprofe - Factorización trinomio ax²+bx+c (YouTube)","https://www.youtube.com/watch?v=gxzigePy5r8"],["Julioprofe - Trinomio cuadrado perfecto (YouTube)","https://www.youtube.com/watch?v=gWzj_-z0HVs"]]},{"nombre":"Pensamiento espacial","icono":"📐","estandar":"Aplico el Teorema de Pitágoras y las relaciones de semejanza y congruencia en la resolución de problemas.","introduccion":"Para construir una escalera que llegue a un techo de 4 m de altura, apoyada a 3 m de la pared, ¿qué tan larga debe ser la escalera? El Teorema de Pitágoras resuelve este tipo de problemas de manera exacta.","teorico":["El Teorema de Pitágoras dice que en un triángulo rectángulo, el cuadrado de la hipotenusa es igual a la suma de los cuadrados de los catetos (a²+b²=c²).","Dos triángulos son congruentes si son idénticos en forma y tamaño; son semejantes si tienen la misma forma pero distinto tamaño (sus lados son proporcionales).","Ángulos complementarios suman 90°; ángulos suplementarios suman 180°."],"ejemplo":"Escalera: c² = 3² + 4² = 9+16 = 25, entonces c = 5 m.","practica":["Resuelve el problema de la escalera del ejemplo.","Si dos triángulos son semejantes con razón 2:1, y un lado del pequeño mide 5 cm, ¿cuánto mide el lado correspondiente del grande?","Con tu CIPAS, midan una distancia inaccesible (altura de un árbol o poste) usando el Teorema de Pitágoras o triángulos semejantes con sombras."],"objetivo":"Aplicar el Teorema de Pitágoras y las relaciones de semejanza en la resolución de problemas de medición.","materiales":["Classroom","Cinta métrica","Escuadra o regla","Calculadora"],"activacion":"Si necesitan calcular qué tan larga debe ser una escalera para llegar a un techo, sin subir primero, ¿qué datos medirían desde el suelo?","dificultades":["Confunden cuál lado es la hipotenusa; refuerza que SIEMPRE es el lado opuesto al ángulo recto, el más largo.","En semejanza, no identifican qué lados se corresponden entre las dos figuras; usa colores para marcar lados correspondientes en el tablero."],"momentos":[[0,10],[10,30],[30,65],[65,80],[80,90]],"enlaces":[["Teorema de Pitágoras - Introducción (YouTube)","https://www.youtube.com/watch?v=XfVWlO3sRw0"],["Teorema de Pitágoras - Encontrar la hipotenusa (YouTube)","https://www.youtube.com/watch?v=2UbdPiqAiHY"]]},{"nombre":"Pensamiento métrico","icono":"📏","estandar":"Calculo áreas y volúmenes de figuras y cuerpos geométricos aplicados a situaciones reales.","introduccion":"Se quiere pintar un tanque cilíndrico de agua de 1 m de radio y 2 m de altura. ¿Cuánta área hay que cubrir con pintura? Este módulo te da las fórmulas para calcular áreas y volúmenes de cuerpos geométricos.","teorico":["El área de un círculo es π×radio².","El volumen de un cilindro es π×radio²×altura.","El volumen de un prisma rectangular es largo×ancho×alto.","Es importante saber convertir entre unidades de área y volumen (cm², m², litros, m³)."],"ejemplo":"Área lateral del tanque (2πrh) = 2×3.14×1×2 = 12.56 m².","practica":["Calcula el área lateral del tanque del ejemplo.","Calcula el volumen de una caja de 2 m × 1 m × 1.5 m.","Con tu CIPAS, midan un recipiente real (balde, tanque, caneca) y calculen su volumen aproximado."],"objetivo":"Calcular áreas y volúmenes de cuerpos geométricos aplicados a situaciones productivas reales.","materiales":["Classroom","Calculadora","Opcional: objetos cilíndricos o cónicos reales (baldes, embudos)"],"activacion":"Si tuviéramos que pintar un tanque de agua cilíndrico, ¿qué medidas necesitaríamos tomar primero?","dificultades":["Confunden área lateral con área total; aclara siempre si el problema pide \"pintar por fuera\" (lateral) o \"cubrir todo\" (total).","El valor de π genera bloqueo; deja claro que basta usar 3.14 como aproximación estándar en todos los ejercicios."],"momentos":[[0,10],[10,30],[30,65],[65,80],[80,90]],"enlaces":[["Área y volumen de cilindro, cono y esfera (YouTube)","https://www.youtube.com/watch?v=SamE4z1QqQk"],["Área y volumen de prismas y cilindros (YouTube)","https://www.youtube.com/watch?v=4A23ycIyLe4"]]},{"nombre":"Pensamiento aleatorio","icono":"🎲","estandar":"Calculo medidas de tendencia central y dispersión, e interpreto probabilidades en situaciones cotidianas.","introduccion":"Se registraron las calificaciones de 10 estudiantes en un examen. ¿Cómo resumimos esos datos en un solo número representativo? Las medidas de tendencia central te ayudan a describir un conjunto de datos con pocos números.","teorico":["La media (promedio) es la suma de los datos dividida entre la cantidad de datos.","La mediana es el valor central cuando los datos están ordenados.","La moda es el valor que más se repite.","El rango es la diferencia entre el valor mayor y el menor.","La probabilidad de un evento simple es (casos favorables)/(casos posibles)."],"ejemplo":"Datos 4,6,8,10: media = (4+6+8+10)/4 = 7.","practica":["Calcula la media, la mediana y la moda de un conjunto de datos que recolectes con tus compañeros (por ejemplo, edades o calificaciones).","Calcula la probabilidad de sacar una carta roja de una baraja de 52 cartas (26 son rojas).","Con tu CIPAS, comparen dos conjuntos de datos y decidan cuál tiene mayor dispersión (usando el rango)."],"objetivo":"Calcular medidas de tendencia central e interpretar probabilidades en conjuntos de datos reales.","materiales":["Classroom","Datos reales del curso (edades, calificaciones) recolectados previamente","Calculadora"],"activacion":"Si les doy las calificaciones de todo el curso en un examen, ¿cuál sería la forma más justa de resumir \"cómo le fue al curso\" en un solo número?","dificultades":["Confunden media con mediana; refuerza que la media \"reparte\" el total entre todos, mientras la mediana es literalmente el valor de en medio.","Al calcular probabilidad con cartas o dados, olvidan que el total de casos posibles no cambia aunque el evento sea complejo."],"momentos":[[0,10],[10,30],[30,65],[65,80],[80,90]],"enlaces":[["Media, moda y mediana - Educatina (YouTube)","https://www.youtube.com/watch?v=UwlKFdM7ms8"],["Media, mediana y moda - datos agrupados en intervalos (YouTube)","https://www.youtube.com/watch?v=oH3hTV53TdU"]]}]},"5":{"cicloRomano":"V","grados":"10°","duracionClase":"45 minutos (bloque de 90 min compartido con Física)","duracionMin":45,"modulos":[{"nombre":"Pensamiento numérico","icono":"🔢","estandar":"Utilizo logaritmos, potencias y el interés compuesto para resolver problemas financieros y numéricos.","introduccion":"Si inviertes tus ahorros en una cooperativa que paga 5% de interés anual, ¿cuánto tendrás después de 2 años? Comprender el interés compuesto y los logaritmos te ayuda a tomar mejores decisiones financieras.","teorico":["El logaritmo responde a la pregunta: ¿a qué exponente hay que elevar la base para obtener el número? (log₂8=3 porque 2³=8).","El interés simple se calcula sobre el capital inicial; el interés compuesto se calcula sobre el capital más los intereses ya generados.","La notación científica avanzada permite trabajar con números muy grandes o muy pequeños en contextos científicos y financieros."],"ejemplo":"$100.000 al 5% compuesto en 2 años: 100.000×(1.05)² ≈ $110.250.","practica":["Calcula el monto del ejemplo de la cooperativa a interés compuesto.","Calcula log₂32.","Con tu CIPAS, comparen cuánto se gana con interés simple vs. compuesto en un mismo capital y tiempo."],"objetivo":"Aplicar logaritmos y la fórmula del interés compuesto en la resolución de problemas financieros.","materiales":["Classroom","Calculadora científica (o la del celular)","Cuaderno"],"activacion":"Si guardan sus ahorros en una cooperativa que paga interés compuesto, ¿por qué crecerá más rápido que si les pagaran interés simple?","dificultades":["Los logaritmos parecen abstractos; ancla siempre la pregunta \"¿a qué exponente hay que elevar la base?\" antes de calcular.","Confunden interés simple con compuesto; resuelve ambos para el mismo capital y tiempo, y compara los resultados en el tablero."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Julioprofe - Logaritmo, cómo calcularlo (YouTube)","https://www.youtube.com/watch?v=vWyKxiUn0CM"],["Julioprofe - Propiedades de logaritmos, ejercicio 2 (YouTube)","https://www.youtube.com/watch?v=gdcMNx1ptME"]]},{"nombre":"Pensamiento variacional","icono":"🔤","estandar":"Reconozco, evalúo y grafico funciones lineales, cuadráticas y exponenciales en la solución de problemas.","introduccion":"La altura de una planta de café crece según f(x)=2x+10 (en cm), según las semanas x. ¿Cuánto medirá en la semana 8? Las funciones te permiten predecir estos resultados sin esperar a que pase el tiempo.","teorico":["Una función asigna a cada valor de entrada (x) un único valor de salida (y).","La función lineal tiene la forma y=mx+b; la cuadrática tiene la forma y=ax²+bx+c y su gráfica es una parábola.","El vértice de una parábola y=ax²+bx+c se encuentra en x=-b/(2a).","El dominio de una función son los valores de x para los que la función está definida."],"ejemplo":"f(8)=2(8)+10=26 cm de altura en la semana 8.","practica":["Evalúa f(8) del ejemplo de la planta de café y grafica la función.","Encuentra el vértice de y=x²-6x+5.","Con tu CIPAS, midan el crecimiento real de una planta durante 3 semanas y ajusten una función lineal aproximada."],"objetivo":"Evaluar y graficar funciones lineales, cuadráticas y exponenciales en situaciones de crecimiento.","materiales":["Classroom","Papel cuadriculado","Regla","Calculadora"],"activacion":"Si una planta de café crece 2 cm cada semana desde que mide 10 cm, ¿cómo escribirían esa relación como una función?","dificultades":["Confunden el vértice de la parábola con un punto de corte; refuerza la fórmula x=-b/2a como primer paso siempre.","En funciones exponenciales, no distinguen crecimiento de decrecimiento según la base; usa ejemplos numéricos concretos."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Julioprofe - Análisis de función cuadrática, ejercicio 3 (YouTube)","https://www.youtube.com/watch?v=TGFIBn8rt4w"],["Julioprofe - Análisis de función cuadrática, ejercicio 1 (YouTube)","https://www.youtube.com/watch?v=0pUnHF1FJ2s"]]},{"nombre":"Pensamiento espacial","icono":"📐","estandar":"Aplico razones trigonométricas y geometría analítica en la resolución de problemas de medición.","introduccion":"Un poste de luz proyecta una sombra de 6 m cuando el sol forma un ángulo de 40° con el suelo. ¿Qué tan alto es el poste? La trigonometría te permite medir alturas y distancias sin necesidad de subir o acercarte.","teorico":["Las razones trigonométricas (seno, coseno, tangente) relacionan los ángulos de un triángulo rectángulo con sus lados.","seno = opuesto/hipotenusa; coseno = adyacente/hipotenusa; tangente = opuesto/adyacente.","La distancia entre dos puntos (x1,y1) y (x2,y2) se calcula con el Teorema de Pitágoras aplicado al plano cartesiano.","La ecuación de la recta se puede escribir como y=mx+b."],"ejemplo":"Altura del poste = 6×tan(40°) ≈ 6×0.839 ≈ 5.03 m.","practica":["Resuelve el problema del poste de luz usando la tangente.","Calcula la distancia entre los puntos (1,2) y (4,6).","Con tu CIPAS, midan la sombra de un objeto real y estimen su altura usando trigonometría."],"objetivo":"Aplicar razones trigonométricas y las leyes de seno y coseno en la resolución de triángulos.","materiales":["Classroom","Calculadora científica","Transportador","Cinta métrica"],"activacion":"Si quisieran calcular la altura de un poste sin subir, usando solo la sombra que proyecta y el ángulo del sol, ¿qué necesitarían medir?","dificultades":["Confunden cuándo usar SOH-CAH-TOA (triángulos rectángulos) frente a ley de seno/coseno (triángulos oblicuángulos); pregunta siempre primero \"¿el triángulo tiene un ángulo de 90°?\".","Olvidan configurar la calculadora en modo grados (no radianes); revisa esto al inicio de cada ejercicio."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Julioprofe - Razones trigonométricas de 30°, 45° y 60° (YouTube)","https://www.youtube.com/watch?v=WcSEsy7-2hc"],["Julioprofe - Ley de senos, problema 1 (YouTube)","https://www.youtube.com/watch?v=yizdJXO2yME"]]},{"nombre":"Pensamiento métrico","icono":"📏","estandar":"Aplico razones trigonométricas a mediciones reales y convierto entre grados y radianes.","introduccion":"Dos canoas parten del mismo punto del río: una hacia el norte, y otra formando un ángulo de 60° respecto a la primera. Después de recorrer 2 km cada una, ¿qué tan separadas están? Este tipo de preguntas se resuelve combinando trigonometría con mediciones reales.","teorico":["Los ángulos de elevación y depresión se usan para calcular alturas y distancias desde un punto de observación.","Un radián es otra unidad para medir ángulos, distinta de los grados (180° = π radianes).","Para convertir grados a radianes se multiplica por π/180."],"ejemplo":"45° en radianes: 45×(π/180) ≈ 0.785 radianes.","practica":["Estima la separación entre las dos canoas del ejemplo usando trigonometría básica.","Convierte 45° a radianes.","Con tu CIPAS, calculen el ángulo de elevación del sol en distintos momentos del día usando la sombra de un objeto fijo."],"objetivo":"Aplicar razones trigonométricas a la medición de alturas y distancias reales usando ángulos de elevación y depresión.","materiales":["Classroom","Calculadora científica","Transportador o clinómetro casero (pajilla + hilo + transportador)"],"activacion":"Si quisieran saber qué tan alto es un árbol de su vereda sin subir, ¿cómo podrían calcularlo usando solo un ángulo y una distancia?","dificultades":["Confunden ángulo de elevación con ángulo de depresión; aclara que el de elevación se mide mirando hacia arriba y el de depresión mirando hacia abajo.","Olvidan sumar su propia estatura al resultado final cuando miden alturas desde el suelo con el ojo como punto de referencia."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Julioprofe - Razones trigonométricas principales, #shorts (YouTube)","https://www.youtube.com/shorts/wz-xiT2_T0c"],["Colombia Aprende - Colección Julioprofe: Trigonometría (ángulos de elevación)","https://redaprende.colombiaaprende.edu.co/metadatos-agrupaciones/coleccion/julioprofe-trigonometria/?page=2"]]},{"nombre":"Pensamiento aleatorio","icono":"🎲","estandar":"Calculo medidas de dispersión e interpreto probabilidades de eventos compuestos.","introduccion":"En una muestra de 50 estudiantes del colegio se midió el tiempo de desplazamiento a clase. ¿Cómo saber si esos datos están muy dispersos o muy concentrados alrededor del promedio? Las medidas de dispersión responden esa pregunta.","teorico":["La desviación estándar mide qué tan alejados están los datos respecto a la media.","La varianza es la desviación estándar elevada al cuadrado.","Para eventos independientes, la probabilidad de que ocurran ambos es el producto de sus probabilidades individuales."],"ejemplo":"Si P(A)=0.5 y P(B)=0.3 son independientes, P(A y B) = 0.5×0.3 = 0.15.","practica":["Calcula la desviación estándar de un conjunto pequeño de datos que recolectes con tus compañeros.","Calcula la probabilidad de que ocurran dos eventos independientes con probabilidades dadas.","Con tu CIPAS, comparen la dispersión de dos conjuntos de datos reales (por ejemplo, tiempos de llegada al colegio)."],"objetivo":"Calcular medidas de dispersión e interpretar la probabilidad de eventos compuestos.","materiales":["Classroom","Calculadora","Datos reales del curso (tiempos de desplazamiento al colegio)"],"activacion":"Si midiéramos cuánto tiempo tarda cada estudiante en llegar al colegio, ¿cómo sabríamos si esos tiempos son muy parecidos entre todos o muy diferentes?","dificultades":["La fórmula de la desviación estándar parece complicada; resuélvela siempre en el mismo orden (media, diferencias, cuadrados, promedio, raíz).","En probabilidad de eventos independientes, olvidan multiplicar en vez de sumar; refuerza con el ejemplo de lanzar un dado dos veces."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Varianza y desviación estándar - introducción (YouTube)","https://www.youtube.com/watch?v=oZRaDwnpXkY"],["Varianza, desviación estándar y coeficiente de variación (YouTube)","https://www.youtube.com/watch?v=fzPBAp14R98"]]}]},"6":{"cicloRomano":"VI","grados":"11°","duracionClase":"45 minutos (bloque de 90 min compartido con Física)","duracionMin":45,"modulos":[{"nombre":"Pensamiento numérico","icono":"🔢","estandar":"Aplico logaritmos e interés compuesto en la solución de problemas financieros aplicados a proyectos de vida.","introduccion":"Un joven de tu vereda quiere ahorrar para comprar una moto en 3 años. ¿Cómo calcula cuánto debe ahorrar y cuánto ganará en intereses? Este módulo aplica las matemáticas financieras a proyectos de vida reales.","teorico":["El valor futuro (VF) indica cuánto valdrá hoy un capital después de cierto tiempo a una tasa de interés; el valor presente (VP) es el proceso inverso.","El interés compuesto genera intereses sobre los intereses ya ganados, por lo que crece más rápido que el interés simple.","Los logaritmos permiten despejar el tiempo o la tasa en fórmulas de interés compuesto."],"ejemplo":"Valor futuro de $1.000.000 al 8% anual en 1 año: 1.000.000×1.08 = $1.080.000.","practica":["Calcula el valor futuro de un ahorro con interés compuesto a 3 años.","Resuelve log(x) = 3.","Con tu CIPAS, diseñen un plan de ahorro sencillo para una meta real (moto, estudio, negocio) usando interés compuesto."],"objetivo":"Aplicar el valor futuro, valor presente e interés compuesto en la planeación de un proyecto de vida o ahorro.","materiales":["Classroom","Calculadora","Datos reales de una meta de ahorro del estudiante (moto, estudio, negocio)"],"activacion":"Si quisieran ahorrar para comprar una moto en 3 años, ¿qué información necesitarían saber sobre el banco o cooperativa para calcular cuánto ahorrar cada mes?","dificultades":["Confunden valor futuro con valor presente; refuerza que \"futuro\" siempre es MÁS que el capital inicial, por los intereses ganados.","Olvidan que la tasa de interés debe estar en la misma unidad de tiempo que el periodo (mensual vs. anual); acláralo con un ejemplo simple antes de resolver."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Valor presente y valor futuro - curso de matemática financiera (YouTube)","https://www.youtube.com/watch?v=5QQpPHixtVs"],["Cómo calcular el valor presente y futuro (YouTube)","https://www.youtube.com/watch?v=4b96hCd7mt4"]]},{"nombre":"Pensamiento variacional","icono":"🔤","estandar":"Interpreto la derivada como razón de cambio y aplico reglas básicas de derivación.","introduccion":"Un dron sobrevuela un cultivo y su altura cambia según f(t)=t²+2t. ¿Qué tan rápido está subiendo en el segundo 3? La derivada te permite calcular la velocidad de cambio de una función en cualquier instante.","teorico":["El límite describe el valor al que se acerca una función cuando la variable se aproxima a un punto.","La derivada de una función representa su razón de cambio instantánea (qué tan rápido cambia).","Regla de la potencia: la derivada de xⁿ es n·xⁿ⁻¹; la derivada de una constante es 0."],"ejemplo":"f(t)=t²+2t, f'(t)=2t+2. En t=3: f'(3)=2(3)+2=8.","practica":["Calcula f'(t) del ejemplo del dron y evalúala en t=3.","Calcula la derivada de f(x)=4x³.","Con tu CIPAS, imaginen una situación real donde algo cambie con el tiempo (crecimiento de un cultivo, nivel del río) y describan qué representaría su derivada."],"objetivo":"Interpretar la derivada como razón de cambio y aplicar reglas básicas de derivación.","materiales":["Classroom","Calculadora","Papel cuadriculado"],"activacion":"Si un dron sube según una función del tiempo, ¿cómo sabríamos qué tan rápido está subiendo en un segundo exacto, y no en promedio?","dificultades":["El concepto de límite parece abstracto; usa siempre un ejemplo de velocidad (razón de cambio de la posición) antes de la definición formal.","Confunden la derivada de una potencia con simplemente \"bajar el exponente\"; refuerza la regla completa (multiplicar por el exponente Y restar 1 al exponente)."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Julioprofe - Derivada de una función usando el límite (YouTube)","https://www.youtube.com/watch?v=eaCqNBnQGKQ"],["Julioprofe - Derivadas por definición, ejercicio 1 (YouTube)","https://www.youtube.com/watch?v=sR5KYTap0Cg"]]},{"nombre":"Pensamiento espacial","icono":"📐","estandar":"Calculo volúmenes de esferas, conos y cuerpos compuestos aplicados a proyectos reales.","introduccion":"El colegio quiere construir un tanque esférico de reserva de agua. ¿Cuánta agua cabe si el radio es de 1.5 m? Este módulo te da las fórmulas para calcular volúmenes de cuerpos geométricos más complejos.","teorico":["El volumen de una esfera es (4/3)×π×radio³.","El volumen de un cono es (1/3)×π×radio²×altura.","Un cuerpo compuesto combina dos o más figuras geométricas (por ejemplo, un cilindro con un cono encima)."],"ejemplo":"Volumen de la esfera: (4/3)×3.14×1.5³ ≈ 14.13 m³.","practica":["Calcula el volumen del tanque esférico del ejemplo.","Calcula el volumen de un silo formado por un cilindro con techo cónico (usa medidas propuestas por tu docente).","Con tu CIPAS, diseñen un tanque o silo con las medidas que necesitarían para su vereda y calculen su capacidad."],"objetivo":"Calcular volúmenes de esferas, conos y cuerpos compuestos aplicados a proyectos reales.","materiales":["Classroom","Calculadora","Objetos reales (pelota, embudo) para visualizar esfera y cono"],"activacion":"Si el colegio quisiera construir un tanque esférico de agua, ¿qué medida necesitarían saber para calcular cuánta agua cabe?","dificultades":["Confunden las fórmulas de volumen de esfera, cono y cilindro; ten a la vista una tabla de referencia fija (no exigir memorización bajo presión).","En cuerpos compuestos, no identifican qué figuras simples lo componen; pide siempre \"dibuja y separa las figuras antes de calcular\"."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Fórmulas de volumen: cubo, cono, cilindro, esfera, prisma, pirámide (YouTube)","https://www.youtube.com/watch?v=grLxT3i71D4"],["Áreas y volúmenes de cuerpos compuestos - Begoprofe (blog con videos)","https://begoprofe.com/area-y-volumen-de-cuerpos-geometricos/"]]},{"nombre":"Pensamiento métrico","icono":"📏","estandar":"Aplico razones y proporciones métricas a situaciones productivas reales.","introduccion":"Un productor quiere saber cuántos bultos de abono necesita para 3 hectáreas de cultivo, sabiendo que se usa 1 bulto por cada 500 m². Este tipo de cálculo es clave en proyectos productivos agropecuarios.","teorico":["1 hectárea equivale a 10.000 m².","La densidad relaciona la masa de un material con el volumen que ocupa (densidad = masa/volumen).","Las razones y proporciones permiten calcular cuánto insumo se necesita según el área o la cantidad de producto."],"ejemplo":"3 hectáreas = 30.000 m². 30.000/500 = 60 bultos de abono.","practica":["Resuelve el problema del abono del ejemplo.","Si un tanque de 6 m³ se debe llenar al 75%, ¿cuántos litros contendrá?","Con tu CIPAS, calculen cuánto insumo (abono, semilla, agua) necesitaría un proyecto productivo real de su vereda."],"objetivo":"Aplicar razones y proporciones a situaciones productivas reales del contexto agropecuario.","materiales":["Classroom","Calculadora","Datos reales de un cultivo o proyecto productivo de la vereda, si es posible"],"activacion":"Si un productor necesita 1 bulto de abono por cada 500 m², y su terreno mide 3 hectáreas, ¿cómo calcularían cuántos bultos necesita?","dificultades":["Confunden hectáreas con metros cuadrados directamente sin convertir; refuerza siempre la equivalencia 1 ha = 10.000 m² como primer paso.","En reparto proporcional, no identifican correctamente cuál cantidad es el \"total\" a repartir; separa claramente el total del criterio de reparto."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Conversión de unidades de medida, super fácil (YouTube)","https://www.youtube.com/watch?v=V_N_mALVOgM"],["Conversión de unidades de área, método de la escalera (YouTube)","https://www.youtube.com/watch?v=ENT9DEbfgAQ"]]},{"nombre":"Pensamiento aleatorio","icono":"🎲","estandar":"Interpreto conceptos de muestra, probabilidad condicional e inferencia estadística en situaciones reales.","introduccion":"Antes de las elecciones de la Junta de Acción Comunal, se hace una encuesta a 30 de las 200 personas que votarán. ¿Qué tan confiable es esa muestra para predecir el resultado? Este módulo te acerca a las herramientas de la estadística inferencial.","teorico":["Una muestra representativa debe reflejar las características de toda la población.","La probabilidad condicional P(A|B) mide qué tan probable es A, sabiendo que B ya ocurrió.","La distribución binomial modela eventos de tipo éxito/fracaso repetidos varias veces.","La inferencia estadística permite sacar conclusiones sobre una población a partir de una muestra."],"ejemplo":"Si el 70% de una muestra apoya una propuesta, se infiere (con cierto margen de error) que aproximadamente el 70% de la población también la apoya.","practica":["Explica si la muestra del ejemplo de la Junta de Acción Comunal es representativa y por qué.","Calcula una probabilidad condicional simple con datos que te proponga tu docente.","Con tu CIPAS, diseñen una pequeña encuesta y discutan qué tan representativa sería su muestra frente a toda la vereda."],"objetivo":"Interpretar conceptos de muestra, población y probabilidad condicional en la toma de decisiones reales.","materiales":["Classroom","Calculadora","Ejemplo real de una encuesta comunitaria, si es posible"],"activacion":"Si la Junta de Acción Comunal encuesta a 30 de las 200 personas que van a votar, ¿qué tan confiable creen que sea esa muestra para predecir el resultado?","dificultades":["Confunden muestra con población; refuerza siempre con la pregunta \"¿a quiénes les preguntamos, y a quiénes queremos representar?\".","La probabilidad condicional P(A|B) se confunde con la probabilidad conjunta P(A y B); usa siempre el ejemplo \"dado que ya sabemos que ocurrió B\" como ancla."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Población y muestra - curso de Estadística Inferencial, UNAM (YouTube)","https://www.youtube.com/watch?v=JLNaZ1TxS_8"],["Conceptos básicos de estadística: población, muestra, dato (YouTube)","https://www.youtube.com/watch?v=CWDYwZ_c1lI"]]}]}},"fisica":{"5":{"cicloRomano":"V","grados":"10°","duracionClase":"45 minutos (bloque de 90 min compartido con Matemáticas)","duracionMin":45,"modulos":[{"nombre":"Magnitudes y medición","icono":"📏","estandar":"Reconozco y utilizo las magnitudes físicas fundamentales y sus unidades del Sistema Internacional en la resolución de problemas.","introduccion":"Un agricultor de tu vereda necesita saber cuántos litros de fertilizante líquido debe aplicar por hectárea, y el envase viene marcado en unidades distintas a las que él conoce. ¿Cómo convierte correctamente entre unidades para no desperdiciar el producto ni dañar el cultivo?","teorico":["Las magnitudes fundamentales son longitud, masa y tiempo, con unidades base en el Sistema Internacional: metro (m), kilogramo (kg) y segundo (s).","Una magnitud escalar solo tiene valor numérico (como la temperatura); una magnitud vectorial tiene además una dirección (como la fuerza).","La notación científica permite escribir números muy grandes o muy pequeños de forma compacta.","Todo instrumento de medición tiene una precisión limitada, lo que genera un margen de error o incertidumbre.","La densidad relaciona la masa de un material con el volumen que ocupa (kg/m³)."],"ejemplo":"250 cm equivalen a 2.5 m, dividiendo entre 100 (ya que 1 m = 100 cm).","practica":["Convierte 3.5 kg a gramos, y 2 litros a mililitros.","Clasifica estas magnitudes como escalares o vectoriales: temperatura, velocidad, tiempo, fuerza, masa.","Con tu CIPAS, midan un objeto real con una regla o cinta métrica y expresen la medida en dos unidades distintas."],"objetivo":"Aplicar las magnitudes físicas fundamentales y el Sistema Internacional de unidades en la resolución de problemas.","materiales":["Classroom","Balanza o metro si están disponibles","Calculadora"],"activacion":"Si un agricultor necesita convertir litros de fertilizante a la unidad que indica el envase, ¿qué pasos seguiría?","dificultades":["Confunden magnitud escalar con vectorial; refuerza con ejemplos cotidianos: la temperatura no tiene dirección (escalar), la fuerza al empujar sí (vectorial).","Las conversiones con notación científica generan bloqueo; practica primero con números conocidos (población del municipio, distancia a la cabecera) antes de ejercicios abstractos."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Magnitudes vectoriales - física básica (YouTube)","https://www.youtube.com/watch?v=o7khZhdMNU4"],["Magnitudes físicas: fundamentales y derivadas, escalares y vectoriales (YouTube)","https://www.youtube.com/watch?v=qFOTQ7yMtzk"]]},{"nombre":"Vectores","icono":"🧭","estandar":"Represento y opero magnitudes vectoriales aplicadas a situaciones reales de desplazamiento y fuerza.","introduccion":"Dos lanchas salen del mismo puerto: una navega 3 km hacia el este y otra 4 km hacia el norte. ¿Qué tan separadas quedan entre sí, en línea recta?","teorico":["Un vector representa una magnitud con dirección: se dibuja como una flecha, cuyo largo indica la magnitud y su orientación, la dirección.","La componente horizontal de un vector se calcula con el coseno del ángulo; la componente vertical, con el seno.","Dos vectores en la misma dirección se suman directamente; dos vectores opuestos de igual magnitud se cancelan (su suma es cero).","Para sumar vectores perpendiculares, se usa el Teorema de Pitágoras."],"ejemplo":"Separación entre las lanchas: √(3²+4²) = √25 = 5 km.","practica":["Resuelve el problema de las dos lanchas.","Dibuja un vector que represente el desplazamiento de tu casa al colegio (dirección aproximada y distancia).","Con tu CIPAS, midan y dibujen dos desplazamientos reales de su vereda y calculen la distancia en línea recta entre los puntos de inicio y fin."],"objetivo":"Representar y sumar magnitudes vectoriales aplicadas a situaciones de desplazamiento y fuerza.","materiales":["Classroom","Regla","Transportador","Calculadora"],"activacion":"Si dos lanchas salen del mismo punto, una hacia el este y otra hacia el norte, ¿cómo sabríamos qué tan separadas quedan en línea recta?","dificultades":["Confunden sumar vectores con sumar solo sus magnitudes, ignorando la dirección; refuerza siempre con el dibujo antes del cálculo.","No relacionan la suma de vectores perpendiculares con el Teorema de Pitágoras, que ya conocen de Matemáticas; haz esa conexión explícita."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Magnitudes escalares y vectoriales - serie de videos (YouTube)","https://www.youtube.com/watch?v=GNz28p_MLuQ"],["Julioprofe - Magnitud y orientación de un vector en R2 (YouTube)","https://www.youtube.com/watch?v=bKrvqtQtkic"]]},{"nombre":"Cinemática","icono":"🏃","estandar":"Describo y calculo el movimiento rectilíneo uniforme y acelerado, y el movimiento parabólico.","introduccion":"Un bus que conecta tu vereda con Puerto Asís recorre 60 km en 1.5 horas. ¿Qué tan rápido va, y cuánto tardaría en recorrer 100 km a esa misma velocidad?","teorico":["En el Movimiento Rectilíneo Uniforme (MRU), la velocidad es constante: v = d/t.","La aceleración mide qué tan rápido cambia la velocidad en el tiempo.","En caída libre, la aceleración de la gravedad es aproximadamente 9.8 m/s².","El movimiento parabólico combina un movimiento horizontal uniforme con uno vertical acelerado."],"ejemplo":"v = 60 km / 1.5 h = 40 km/h. Para recorrer 100 km a esa velocidad: t = 100/40 = 2.5 horas.","practica":["Resuelve el problema del bus del ejemplo.","Si un objeto acelera a 3 m/s² desde el reposo durante 4 s, calcula su velocidad final.","Con tu CIPAS, midan el tiempo que tarda un objeto en caer desde distintas alturas (por ejemplo, una piedra) y comparen con lo esperado teóricamente."],"objetivo":"Calcular velocidad, aceleración y tiempo en movimientos rectilíneos uniformes y acelerados.","materiales":["Classroom","Cronómetro (celular)","Cinta métrica","Calculadora"],"activacion":"Si un bus recorre 60 km en 1.5 horas a velocidad constante, ¿cómo calcularían cuánto tardaría en recorrer 100 km a esa misma velocidad?","dificultades":["Confunden velocidad con aceleración; refuerza que velocidad es qué tan rápido se mueve, y aceleración es qué tan rápido CAMBIA esa velocidad.","En caída libre, olvidan que la aceleración de la gravedad es constante (9.8 m/s²) sin importar la masa; si es posible, demuestra dejando caer dos objetos de distinto peso."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Caída libre MRUA (YouTube)","https://www.youtube.com/watch?v=awMylIpd3mI"],["Caída libre MRUA: explicación, fórmulas y ejercicios (YouTube)","https://www.youtube.com/watch?v=tkHFWORBqVU"]]},{"nombre":"Dinámica","icono":"🍎","estandar":"Aplico las leyes de Newton para explicar el movimiento y el equilibrio de los cuerpos.","introduccion":"Al empujar una carretilla cargada de cosecha, cuesta más iniciar el movimiento que mantenerlo ya en marcha. ¿Qué leyes físicas explican esto?","teorico":["La primera ley de Newton (ley de la inercia) dice que un cuerpo mantiene su estado de reposo o movimiento a menos que una fuerza lo cambie.","La segunda ley de Newton se expresa como F = m×a (fuerza igual a masa por aceleración).","La tercera ley de Newton establece que a toda acción corresponde una reacción igual y opuesta.","La fuerza de rozamiento siempre se opone al movimiento; el peso de un objeto se calcula como masa×gravedad."],"ejemplo":"Si F=10 N y m=2 kg, entonces a = F/m = 10/2 = 5 m/s².","practica":["Explica el ejemplo de la carretilla usando las leyes de Newton (¿por qué cuesta más iniciar el movimiento?).","Si aplicas una fuerza de 20 N a una masa de 4 kg, calcula la aceleración.","Con tu CIPAS, identifiquen 3 situaciones cotidianas de su vereda donde se observe cada una de las tres leyes de Newton."],"objetivo":"Aplicar las tres leyes de Newton para explicar el movimiento y el equilibrio de los cuerpos.","materiales":["Classroom","Objetos para empujar o deslizar (caja, borrador)","Calculadora"],"activacion":"¿Por qué cuesta más empezar a mover una carretilla cargada que seguirla empujando una vez ya está en movimiento?","dificultades":["Confunden masa con peso; refuerza que la masa no cambia, pero el peso depende de la gravedad del lugar.","No relacionan la inercia con experiencias cotidianas; usa el ejemplo de la carretilla y pide más ejemplos propios de los estudiantes."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Las tres leyes de Newton (YouTube)","https://www.youtube.com/watch?v=xO70CCH68t8"],["Las leyes de Newton con ejemplos (YouTube)","https://www.youtube.com/watch?v=yjyStvnHWXg"]]},{"nombre":"Trabajo, energía y potencia","icono":"⚡","estandar":"Calculo trabajo, energía cinética, potencial y potencia en situaciones cotidianas.","introduccion":"Subir un bulto de café por una escalera requiere trabajo mecánico. ¿Cómo se relaciona esto con la energía que gastas y la rapidez con la que lo haces?","teorico":["El trabajo mecánico se calcula como fuerza por distancia (W = F×d).","La energía cinética se calcula como (1/2)×masa×velocidad² (energía asociada al movimiento).","La energía potencial gravitacional se calcula como masa×gravedad×altura (energía asociada a la posición).","La potencia es el trabajo realizado en un tiempo determinado (potencia = trabajo/tiempo).","La energía no se crea ni se destruye, solo se transforma (ley de conservación de la energía)."],"ejemplo":"Energía potencial de 50 kg a 2 m de altura (g=9.8 m/s²): Ep = 50×9.8×2 = 980 J.","practica":["Calcula la energía potencial del bulto de café del ejemplo.","Si dos personas hacen el mismo trabajo pero una tarda la mitad de tiempo que la otra, ¿quién desarrolla más potencia? Explica por qué.","Con tu CIPAS, identifiquen una máquina simple de su entorno (palanca, polea, rampa) y expliquen cómo facilita el trabajo."],"objetivo":"Calcular trabajo mecánico, energía cinética, potencial y potencia en situaciones cotidianas.","materiales":["Classroom","Objetos de distinto peso para subir una rampa o escalera","Calculadora"],"activacion":"Si dos personas suben el mismo bulto de café por la misma escalera, pero una tarda la mitad del tiempo, ¿quién desarrolló más potencia?","dificultades":["Confunden energía cinética con potencial; refuerza que la cinética depende del movimiento y la potencial de la posición o altura.","No distinguen trabajo de potencia; refuerza que el trabajo es \"cuánto esfuerzo total\", y la potencia es \"qué tan rápido se hizo ese esfuerzo\"."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Julioprofe - Teorema del trabajo y la energía cinética (YouTube)","https://www.youtube.com/watch?v=jPhbUf2WP4E"],["Julioprofe - Energía potencial gravitatoria (YouTube)","https://www.youtube.com/watch?v=i4CVMVYh76s"]]}]},"6":{"cicloRomano":"VI","grados":"11°","duracionClase":"45 minutos (bloque de 90 min compartido con Matemáticas)","duracionMin":45,"modulos":[{"nombre":"Energía mecánica y movimiento circular","icono":"🔄","estandar":"Aplico los conceptos de momentum, impulso y movimiento circular en situaciones reales.","introduccion":"Dos canoas chocan suavemente en el río y quedan enganchadas, moviéndose juntas después del choque. ¿Qué principio físico explica cómo se reparte su movimiento?","teorico":["El momentum (cantidad de movimiento) se calcula como masa×velocidad (p = m×v).","En un choque elástico se conserva la energía cinética total; en uno inelástico, se conserva el momentum pero no la energía cinética.","El impulso es el cambio de momentum de un objeto.","La velocidad angular describe qué tan rápido gira un objeto (radianes/segundo); el torque mide la capacidad de hacer girar algo.","La fuerza centrípeta siempre apunta hacia el centro de la trayectoria circular."],"ejemplo":"En el choque de las canoas (inelástico), se conserva el momentum total del sistema, aunque parte de la energía cinética se transforma en otras formas.","practica":["Explica el choque de las canoas del ejemplo usando el concepto de momentum.","Identifica un ejemplo de movimiento circular en tu entorno (rueda, ventilador, llanta) y describe qué produce la fuerza centrípeta en ese caso.","Con tu CIPAS, observen un objeto girando (trompo, rueda de bicicleta) y describan qué pasaría si la fuerza centrípeta desapareciera de repente."],"objetivo":"Aplicar los conceptos de momentum, impulso y fuerza centrípeta en situaciones de choque y movimiento circular.","materiales":["Classroom","Canicas o fichas para simular choques","Calculadora"],"activacion":"Si dos canoas chocan suavemente y quedan enganchadas moviéndose juntas, ¿qué se conserva en ese choque?","dificultades":["Confunden choque elástico con inelástico; refuerza que en el inelástico los objetos quedan pegados o se mueven juntos, y se pierde energía cinética (no el momentum).","No relacionan la fuerza centrípeta con experiencias cotidianas (curvas en carretera, rueda girando); pide ejemplos propios antes de la fórmula."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Julioprofe - Problema de choque inelástico (YouTube)","https://www.youtube.com/watch?v=rJ2Bygott1U"],["Ejercicio de choques elásticos No. 1 (YouTube)","https://www.youtube.com/watch?v=MNJUIeJpOH4"]]},{"nombre":"Ondas y sonido","icono":"🌊","estandar":"Explico las características de las ondas mecánicas y el sonido, y su propagación en distintos medios.","introduccion":"Cuando gritas frente a una montaña o pared cercana, escuchas tu propia voz regresar unos segundos después. ¿Qué fenómeno físico explica el eco?","teorico":["Una onda transporta energía de un punto a otro, sin transportar materia.","La frecuencia (medida en hercios, Hz) indica cuántas oscilaciones ocurren por segundo; la velocidad de la onda es igual a su longitud de onda por su frecuencia (v = λ×f).","El sonido es una onda mecánica y longitudinal: necesita un medio material (aire, agua, sólidos) para propagarse, y no viaja en el vacío.","El eco se produce cuando una onda sonora se refleja en una superficie y regresa al oyente."],"ejemplo":"A mayor frecuencia, el sonido se percibe con un tono más agudo; a menor frecuencia, más grave.","practica":["Explica por qué el sonido no viaja en el espacio exterior (vacío).","Investiga por qué el eco tarda más en escucharse entre más lejos esté la superficie que refleja el sonido.","Con tu CIPAS, experimenten produciendo distintos sonidos (golpes, silbidos) y describan cuáles perciben más agudos o más graves."],"objetivo":"Explicar las características de las ondas mecánicas y el sonido, y su propagación en distintos medios.","materiales":["Classroom","Cuerda o resorte si está disponible","Calculadora"],"activacion":"¿Por qué al gritar frente a una montaña cercana escuchamos nuestra propia voz de regreso unos segundos después?","dificultades":["Confunden frecuencia con amplitud; refuerza que la frecuencia se relaciona con el tono (agudo/grave) y la amplitud con el volumen.","No entienden por qué el sonido no viaja en el vacío; refuerza que el sonido es una onda MECÁNICA y necesita partículas para propagarse."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Propiedades de las ondas - física (YouTube)","https://www.youtube.com/watch?v=KtrWbRtwrPc"],["Ejercicios de frecuencia, periodo, rapidez y longitud de onda (YouTube)","https://www.youtube.com/watch?v=bPIr9vzAxpU"]]},{"nombre":"Óptica básica","icono":"🔍","estandar":"Explico los fenómenos de reflexión y refracción de la luz, y su aplicación en espejos y lentes.","introduccion":"Al meter un lápiz en un vaso con agua, parece estar \"quebrado\" justo en el punto donde toca el agua. ¿Por qué ocurre esta ilusión óptica?","teorico":["La reflexión ocurre cuando la luz rebota en una superficie; el ángulo de incidencia es igual al ángulo de reflexión.","La refracción ocurre cuando la luz cambia de velocidad y de dirección al pasar de un medio a otro (por ejemplo, del aire al agua).","Un espejo plano forma imágenes virtuales del mismo tamaño que el objeto.","Una lente convergente concentra los rayos de luz en un punto; una lente divergente los separa."],"ejemplo":"El lápiz se ve \"quebrado\" porque la luz se refracta (cambia de dirección) al pasar del aire al agua.","practica":["Explica el fenómeno del lápiz en el agua usando el concepto de refracción.","Observa tu reflejo en un espejo plano y en una cuchara (cóncava por un lado, convexa por el otro) y describe las diferencias.","Con tu CIPAS, investiguen por qué se forma un arcoíris después de la lluvia, relacionándolo con la refracción y dispersión de la luz."],"objetivo":"Explicar los fenómenos de reflexión y refracción de la luz, y su aplicación en espejos y lentes.","materiales":["Classroom","Espejo pequeño","Vaso con agua y lápiz para la demostración de refracción"],"activacion":"Al meter un lápiz en un vaso con agua, ¿por qué parece estar \"quebrado\" justo donde toca el agua?","dificultades":["Confunden reflexión con refracción; refuerza que la reflexión es un rebote en una superficie, y la refracción es un cambio de dirección al atravesar un medio distinto.","No relacionan las lentes convergentes/divergentes con objetos cotidianos (gafas, lupa); pide a los estudiantes que describan gafas que conozcan."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Reflexión y refracción de la luz (YouTube)","https://www.youtube.com/watch?v=qcq13_3g9BM"],["Reflexión y refracción - física preparatoria (YouTube)","https://www.youtube.com/watch?v=zC3B9yL9R4U"]]},{"nombre":"Electricidad y magnetismo","icono":"🔌","estandar":"Aplico la ley de Ohm y los conceptos básicos de circuitos eléctricos y magnetismo.","introduccion":"En tu casa, cuando se funde un bombillo, los demás siguen funcionando normalmente. ¿Qué tipo de circuito eléctrico permite esto?","teorico":["La carga eléctrica se mide en culombios; la ley de Coulomb describe la fuerza entre cargas eléctricas.","En un circuito en serie, la corriente es la misma en todos los puntos; en uno en paralelo, el voltaje es el mismo en cada rama.","La ley de Ohm se expresa como V = I×R (voltaje = corriente × resistencia), medida en ohmios.","Un imán siempre tiene dos polos; una corriente eléctrica genera un campo magnético circular a su alrededor."],"ejemplo":"En un circuito en paralelo, si un bombillo se funde, los demás siguen encendidos porque cada uno tiene su propia rama independiente.","practica":["Explica por qué la instalación eléctrica de una casa normalmente se hace en paralelo.","Si V=12 voltios y R=4 ohmios, calcula la corriente I usando la ley de Ohm.","Con tu CIPAS, investiguen qué precauciones de seguridad debe tener alguien que trabaje con electricidad en su comunidad."],"objetivo":"Aplicar la ley de Ohm y diferenciar circuitos en serie y en paralelo.","materiales":["Classroom","Si es posible: pilas, cables y un bombillo pequeño para armar un circuito real","Calculadora"],"activacion":"En tu casa, cuando se funde un bombillo, los demás siguen funcionando. ¿Qué tipo de circuito eléctrico permite esto?","dificultades":["Confunden circuito serie con paralelo; refuerza con el ejemplo de las luces de la casa (en paralelo, si se funde un bombillo, los demás siguen funcionando).","La fórmula V=IR genera bloqueo al despejar; practica despejar cada variable por separado antes de mezclar ejercicios."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Ley de Ohm: ejercicios con circuito serie, paralelo y mixto (YouTube)","https://www.youtube.com/watch?v=6wKY92CC0sI"],["Ley de Ohm con circuitos: 3 ejercicios paso a paso (YouTube)","https://www.youtube.com/watch?v=QgeK9wO4iU8"]]},{"nombre":"Termodinámica y física moderna","icono":"🌡️","estandar":"Explico los conceptos básicos de temperatura, calor y las nociones fundamentales de la física moderna.","introduccion":"Al dejar una bebida fría al sol, después de un rato se calienta; al dejar algo caliente a la sombra, se enfría. ¿Qué principio físico explica este intercambio de calor?","teorico":["La temperatura mide la energía cinética promedio de las partículas de un material.","El calor se transmite por conducción, convección y radiación.","La dilatación térmica ocurre cuando un material aumenta de tamaño al calentarse.","La primera ley de la termodinámica se relaciona con la conservación de la energía; el cero absoluto corresponde aproximadamente a -273°C.","La física moderna incluye el estudio de la relatividad y la física cuántica."],"ejemplo":"El calor siempre fluye del cuerpo más caliente al más frío, hasta que ambos alcanzan el equilibrio térmico.","practica":["Explica el ejemplo de la bebida usando los conceptos de calor y temperatura.","Identifica en tu entorno un ejemplo de cada tipo de transmisión de calor: conducción, convección y radiación.","Con tu CIPAS, investiguen qué es la energía nuclear y qué relación tiene con la física moderna."],"objetivo":"Explicar los conceptos de temperatura, calor y las nociones básicas de la física moderna.","materiales":["Classroom","Termómetro si está disponible","Calculadora"],"activacion":"Al dejar una bebida fría al sol, después de un rato se calienta. ¿Qué está pasando con la energía en ese proceso?","dificultades":["Confunden calor con temperatura; refuerza que la temperatura mide qué tan rápido se mueven las partículas, y el calor es la energía que se transfiere entre cuerpos.","No relacionan la dilatación térmica con experiencias cotidianas (rieles, cables eléctricos); pide ejemplos propios de la región."],"momentos":[[0,5],[5,15],[15,32],[32,40],[40,45]],"enlaces":[["Calor y temperatura: definiciones (YouTube)","https://www.youtube.com/watch?v=St8tvRdvghk"],["Dilatación o expansión térmica (YouTube)","https://www.youtube.com/watch?v=klo7rRWKFOQ"]]}]}}}
+</script>
+
+<script>
+(function(){
+  "use strict";
+
+  var GUIA_DOCENTE = JSON.parse(document.getElementById("datos-guia-docente").textContent);
+
+  // ---------- MÓDULOS (nombres de cada "Clase") ----------
+  var MODULOS_MATEMATICAS = [
+    {nombre:"Pensamiento numérico", icono:"🔢"},
+    {nombre:"Pensamiento variacional", icono:"🔤"},
+    {nombre:"Pensamiento espacial", icono:"📐"},
+    {nombre:"Pensamiento métrico", icono:"📏"},
+    {nombre:"Pensamiento aleatorio", icono:"🎲"}
+  ];
+  var MODULOS_FISICA = {
+    "5": [
+      {nombre:"Magnitudes y medición", icono:"📏"},
+      {nombre:"Vectores", icono:"🧭"},
+      {nombre:"Cinemática", icono:"🏃"},
+      {nombre:"Dinámica", icono:"🍎"},
+      {nombre:"Trabajo, energía y potencia", icono:"⚡"}
+    ],
+    "6": [
+      {nombre:"Energía mecánica y movimiento circular", icono:"🔄"},
+      {nombre:"Ondas y sonido", icono:"🌊"},
+      {nombre:"Óptica básica", icono:"🔍"},
+      {nombre:"Electricidad y magnetismo", icono:"🔌"},
+      {nombre:"Termodinámica y física moderna", icono:"🌡️"}
+    ]
+  };
+  var NOMBRES_CICLO = { "3":"Ciclo III (6° y 7°)", "4":"Ciclo IV (8° y 9°)", "5":"Ciclo V (10°)", "6":"Ciclo VI (11°)" };
+  var CICLOS_CON_FISICA = ["5","6"];
+
+  function modulosDe(ciclo, materia){
+    return materia === "fisica" ? MODULOS_FISICA[ciclo] : MODULOS_MATEMATICAS;
+  }
+
+  // ---------- CONVERSIONES SEGÚN LA GUÍA DE CALIFICACIÓN (rúbricas 1 a 6) ----------
+  var NIVELES = [
+    { valor: "superior", etiqueta: "Superior", nota: 4.8 },
+    { valor: "alto", etiqueta: "Alto", nota: 4.25 },
+    { valor: "basico", etiqueta: "Básico", nota: 3.45 },
+    { valor: "bajo", etiqueta: "Bajo", nota: 1.95 }
+  ];
+  function notaPorNivel(valor){
+    var n = NIVELES.find(function(x){ return x.valor === valor; });
+    return n ? n.nota : null;
+  }
+  function notaJuego(pct){
+    if (pct === null || pct === undefined || pct === "") return null;
+    pct = Number(pct);
+    if (isNaN(pct)) return null;
+    if (pct >= 90) return 5.0;
+    if (pct >= 80) return 4.5;
+    if (pct >= 70) return 4.0;
+    if (pct >= 60) return 3.5;
+    if (pct >= 50) return 3.0;
+    if (pct >= 40) return 2.5;
+    if (pct >= 20) return 1.5;
+    return 1.0;
+  }
+  var TABLA_CORTA = {5:5.0, 4:4.2, 3:3.5, 2:2.5, 1:1.5, 0:1.0};
+  var TABLA_GRUPAL = {10:5.0, 9:4.7, 8:4.3, 7:4.0, 6:3.5, 5:3.0, 4:2.5, 3:2.0, 2:1.5, 1:1.0, 0:1.0};
+  function notaPostClase(tipo, aciertos){
+    if (aciertos === null || aciertos === undefined || aciertos === "") return null;
+    aciertos = Number(aciertos);
+    if (isNaN(aciertos)) return null;
+    if (tipo === "grupal") return TABLA_GRUPAL[Math.max(0, Math.min(10, Math.round(aciertos)))];
+    return TABLA_CORTA[Math.max(0, Math.min(5, Math.round(aciertos)))];
+  }
+  function promedio(lista){
+    var validos = lista.filter(function(x){ return x !== null && x !== undefined && !isNaN(x); });
+    if (validos.length === 0) return null;
+    return validos.reduce(function(a,b){ return a+b; }, 0) / validos.length;
+  }
+
+  // ---------- PERSISTENCIA (localStorage) ----------
+  var memoriaRespaldo = {};
+  function storageOK(){ try{ var k="__t"; localStorage.setItem(k,"1"); localStorage.removeItem(k); return true; } catch(e){ return false; } }
+  var HAY_STORAGE = storageOK();
+  function claveLibro(ciclo, materia){ return "libro_notas_" + ciclo + "_" + materia; }
+  function cargarLibro(ciclo, materia){
+    var clave = claveLibro(ciclo, materia);
+    var crudo = HAY_STORAGE ? localStorage.getItem(clave) : memoriaRespaldo[clave];
+    if (!crudo){
+      var mods = modulosDe(ciclo, materia);
+      return {
+        estudiantes: [],
+        clases: mods.map(function(){ return {}; }), // cada una: { idEst: {preclase, cipas, juegoPct, postTipo, postAciertos} }
+        producto: {}, // idEst: {comprension, aplicacion, presentacion, colaborativo}
+        autoeval: {},  // idEst: 0 | 0.15 | 0.3
+        sesiones: [],  // { id, fecha, etiqueta } — una por cada clase realmente dictada
+        asistencia: {} // idSesion: { idEst: true/false }
+      };
+    }
+    var libro;
+    try{ libro = JSON.parse(crudo); } catch(e){ libro = null; }
+    if (!libro){
+      var mods2 = modulosDe(ciclo, materia);
+      libro = { estudiantes: [], clases: mods2.map(function(){ return {}; }), producto: {}, autoeval: {} };
+    }
+    // Compatibilidad: libros guardados antes de agregar asistencia
+    if (!libro.sesiones) libro.sesiones = [];
+    if (!libro.asistencia) libro.asistencia = {};
+    return libro;
+  }
+  function guardarLibro(ciclo, materia, libro){
+    var clave = claveLibro(ciclo, materia);
+    var texto = JSON.stringify(libro);
+    if (HAY_STORAGE) localStorage.setItem(clave, texto); else memoriaRespaldo[clave] = texto;
+  }
+
+  // ---------- ESTADO GLOBAL ----------
+  var estado = { ciclo:null, materia:null, libro:null, vista:"inicio", claseIndice:0, sesionSeleccionada:null, claseGuiaIndice:0 };
+
+  var tarjeta = document.getElementById("tarjeta");
+  var subtituloHeader = document.getElementById("subtitulo-header");
+  var barraNav = document.getElementById("barra-nav");
+
+  function guardar(){ guardarLibro(estado.ciclo, estado.materia, estado.libro); }
+
+  function generarId(){ return "est_" + Date.now() + "_" + Math.floor(Math.random()*10000); }
+
+  // ---------- BARRA DE NAVEGACIÓN ----------
+  function pintarNav(){
+    if (!estado.ciclo){ barraNav.style.display = "none"; return; }
+    barraNav.style.display = "flex";
+    var mods = modulosDe(estado.ciclo, estado.materia);
+    var botones = [];
+    botones.push({ id:"estudiantes", texto:"👥 Estudiantes" });
+    botones.push({ id:"asistencia", texto:"🗓️ Asistencia" });
+    botones.push({ id:"guia-docente", texto:"📘 Guía Docente" });
+    mods.forEach(function(m, i){ botones.push({ id:"clase-"+i, texto:"Clase "+(i+1) }); });
+    botones.push({ id:"producto", texto:"🏆 Producto" });
+    botones.push({ id:"resumen", texto:"📋 Resumen" });
+    botones.push({ id:"cambiar", texto:"↺ Cambiar" });
+    barraNav.innerHTML = botones.map(function(b){
+      var activo = (estado.vista === b.id) ? " activo" : "";
+      return '<button data-nav="'+b.id+'" class="'+activo.trim()+'">'+b.texto+'</button>';
+    }).join("");
+    barraNav.querySelectorAll("button").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        var nav = btn.getAttribute("data-nav");
+        if (nav === "cambiar"){ estado.ciclo = null; estado.materia = null; pantallaCiclo(); return; }
+        if (nav === "estudiantes"){ estado.vista = "estudiantes"; pantallaEstudiantes(); return; }
+        if (nav === "asistencia"){ estado.vista = "asistencia"; pantallaAsistencia(); return; }
+        if (nav === "guia-docente"){ estado.vista = "guia-docente"; estado.claseGuiaIndice = 0; pantallaGuiaDocente(); return; }
+        if (nav === "producto"){ estado.vista = "producto"; pantallaProducto(); return; }
+        if (nav === "resumen"){ estado.vista = "resumen"; pantallaResumen(); return; }
+        if (nav.indexOf("clase-") === 0){ estado.claseIndice = parseInt(nav.split("-")[1],10); estado.vista = nav; pantallaClase(); return; }
+      });
+    });
+  }
+
+  // ---------- PANTALLA: ELEGIR CICLO ----------
+  function pantallaCiclo(){
+    subtituloHeader.textContent = "Paso 1 de 2 — Elige el ciclo";
+    barraNav.style.display = "none";
+    var html = '<div class="pantalla"><div class="icono-grande">📁</div><h2 class="seccion">¿Qué ciclo vas a calificar?</h2>' +
+      '<p class="desc">Cada ciclo (y materia) tiene su propio libro de calificaciones, guardado por separado.</p><div class="grid-opciones">';
+    ["3","4","5","6"].forEach(function(c){ html += '<div class="tarjeta-opcion" data-ciclo="'+c+'">'+NOMBRES_CICLO[c]+'</div>'; });
+    html += '</div></div>';
+    tarjeta.innerHTML = html;
+    tarjeta.querySelectorAll(".tarjeta-opcion").forEach(function(el){
+      el.addEventListener("click", function(){
+        estado.ciclo = el.getAttribute("data-ciclo");
+        if (CICLOS_CON_FISICA.indexOf(estado.ciclo) >= 0) pantallaMateria();
+        else { estado.materia = "matematicas"; abrirLibro(); }
+      });
+    });
+  }
+
+  function pantallaMateria(){
+    subtituloHeader.textContent = "Paso 2 de 2 — Elige la materia";
+    var html = '<div class="pantalla"><div class="icono-grande">📚</div><h2 class="seccion">'+NOMBRES_CICLO[estado.ciclo]+': ¿qué materia?</h2>' +
+      '<div class="grid-opciones">' +
+      '<div class="tarjeta-opcion" data-materia="matematicas">🔢 Matemáticas</div>' +
+      '<div class="tarjeta-opcion" data-materia="fisica">⚛️ Física</div>' +
+      '</div><span class="enlace-volver" id="volver-ciclo">← Cambiar de ciclo</span></div>';
+    tarjeta.innerHTML = html;
+    tarjeta.querySelectorAll(".tarjeta-opcion").forEach(function(el){
+      el.addEventListener("click", function(){ estado.materia = el.getAttribute("data-materia"); abrirLibro(); });
+    });
+    document.getElementById("volver-ciclo").addEventListener("click", pantallaCiclo);
+  }
+
+  function abrirLibro(){
+    estado.libro = cargarLibro(estado.ciclo, estado.materia);
+    estado.vista = "estudiantes";
+    estado.sesionSeleccionada = null;
+    pintarNav();
+    pantallaEstudiantes();
+  }
+
+  // ---------- PANTALLA: ESTUDIANTES ----------
+  function pantallaEstudiantes(){
+    subtituloHeader.textContent = NOMBRES_CICLO[estado.ciclo] + " · " + (estado.materia==="fisica"?"Física":"Matemáticas");
+    var listaHtml = estado.libro.estudiantes.map(function(e){
+      return '<div class="est-item"><span>'+e.nombre+'</span><button data-id="'+e.id+'" title="Eliminar">🗑️</button></div>';
+    }).join("") || '<p class="desc">Aún no has agregado estudiantes.</p>';
+    tarjeta.innerHTML =
+      '<h2 class="seccion">👥 Estudiantes</h2>' +
+      '<p class="desc">Agrega aquí a tus estudiantes de este ciclo/materia. Solo necesitas hacerlo una vez.</p>' +
+      '<div class="fila-agregar"><input class="campo-input" id="in-nuevo-est" type="text" placeholder="Nombre completo del estudiante"><button class="btn btn-sol btn-peque" id="btn-agregar-est">Agregar</button></div>' +
+      '<div class="aviso">📊 <b>¿Tienes ya la lista completa?</b> Sube un archivo Excel (.xlsx) o CSV con los nombres completos, uno por fila, en la primera columna (puede tener encabezado o no).<br>' +
+        '<label class="btn btn-fantasma btn-peque" style="cursor:pointer;margin-top:8px;">📂 Importar lista desde Excel/CSV<input type="file" id="in-importar-estudiantes" accept=".xlsx,.xls,.csv" style="display:none;"></label></div>' +
+      '<div class="lista-estudiantes">'+listaHtml+'</div>';
+    document.getElementById("btn-agregar-est").addEventListener("click", agregarEstudiante);
+    document.getElementById("in-nuevo-est").addEventListener("keypress", function(e){ if (e.key === "Enter") agregarEstudiante(); });
+    document.getElementById("in-importar-estudiantes").addEventListener("change", importarEstudiantesArchivo);
+    tarjeta.querySelectorAll(".est-item button").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        var id = btn.getAttribute("data-id");
+        if (!confirm("¿Eliminar a este estudiante y todas sus notas registradas en este libro?")) return;
+        estado.libro.estudiantes = estado.libro.estudiantes.filter(function(e){ return e.id !== id; });
+        estado.libro.clases.forEach(function(c){ delete c[id]; });
+        delete estado.libro.producto[id];
+        delete estado.libro.autoeval[id];
+        guardar();
+        pantallaEstudiantes();
+      });
+    });
+  }
+  function agregarEstudiante(){
+    var input = document.getElementById("in-nuevo-est");
+    var nombre = input.value.trim();
+    if (!nombre) return;
+    estado.libro.estudiantes.push({ id: generarId(), nombre: nombre });
+    guardar();
+    input.value = "";
+    pantallaEstudiantes();
+  }
+
+  // ---------- IMPORTAR ESTUDIANTES DESDE EXCEL (.xlsx) O CSV ----------
+  function pareceEncabezado(texto){
+    var t = (texto || "").toString().toLowerCase();
+    return t.indexOf("nombre") >= 0 || t.indexOf("estudiante") >= 0 || t.indexOf("apellido") >= 0;
+  }
+
+  function agregarVariosEstudiantes(nombres){
+    nombres = nombres.map(function(n){ return (n || "").toString().trim(); }).filter(Boolean);
+    if (nombres.length && pareceEncabezado(nombres[0])) nombres = nombres.slice(1);
+    var existentes = estado.libro.estudiantes.map(function(e){ return e.nombre.toLowerCase(); });
+    var agregados = 0;
+    nombres.forEach(function(n){
+      if (n && existentes.indexOf(n.toLowerCase()) === -1){
+        estado.libro.estudiantes.push({ id: generarId(), nombre: n });
+        existentes.push(n.toLowerCase());
+        agregados++;
+      }
+    });
+    guardar();
+    pantallaEstudiantes();
+    alert(agregados + " estudiante(s) nuevo(s) agregado(s) desde el archivo" + (nombres.length - agregados > 0 ? " (" + (nombres.length - agregados) + " ya existían o venían vacíos)." : "."));
+  }
+
+  function importarEstudiantesArchivo(e){
+    var archivo = e.target.files[0];
+    if (!archivo) return;
+    var esCSV = /\.csv$/i.test(archivo.name);
+    var lector = new FileReader();
+
+    if (esCSV){
+      lector.onload = function(ev){
+        var texto = ev.target.result;
+        var nombres = texto.split(/\r?\n/).map(function(linea){
+          return linea.split(",")[0].replace(/^"|"$/g, "").trim();
+        });
+        agregarVariosEstudiantes(nombres);
+      };
+      lector.onerror = function(){ alert("No se pudo leer el archivo CSV."); };
+      lector.readAsText(archivo);
+    } else {
+      lector.onload = function(ev){
+        try{
+          if (typeof XLSX === "undefined"){
+            alert("No se pudo cargar el lector de Excel (necesita conexión a internet la primera vez). Intenta de nuevo cuando tengas señal, o sube un archivo .csv en su lugar.");
+            return;
+          }
+          var datos = new Uint8Array(ev.target.result);
+          var libroXlsx = XLSX.read(datos, { type: "array" });
+          var hoja = libroXlsx.Sheets[libroXlsx.SheetNames[0]];
+          var filas = XLSX.utils.sheet_to_json(hoja, { header: 1 });
+          var nombres = filas.map(function(fila){ return fila[0]; });
+          agregarVariosEstudiantes(nombres);
+        } catch(err){
+          alert("No se pudo leer el archivo. Verifica que sea un Excel (.xlsx) válido, o sube un .csv en su lugar.");
+        }
+      };
+      lector.onerror = function(){ alert("No se pudo leer el archivo."); };
+      lector.readAsArrayBuffer(archivo);
+    }
+    e.target.value = "";
+  }
+
+  // ---------- PANTALLA: CLASE (pre-clase, CIPAS, juego, post-clase) ----------
+  function selectNivelHtml(idCampo, valorActual){
+    var opciones = '<option value="">Sin registrar</option>' + NIVELES.map(function(n){
+      return '<option value="'+n.valor+'"'+(valorActual===n.valor?" selected":"")+'>'+n.etiqueta+'</option>';
+    }).join("");
+    return '<select class="campo-select" id="'+idCampo+'">'+opciones+'</select>';
+  }
+  function notaSpanHtml(nota){
+    if (nota === null) return '<span class="nota-mostrada nota-gris">→ sin registrar</span>';
+    var clase = nota >= 3.0 ? "nota-verde" : "nota-roja";
+    return '<span class="nota-mostrada '+clase+'">→ '+nota.toFixed(2)+'</span>';
+  }
+
+  function pantallaClase(){
+    var mods = modulosDe(estado.ciclo, estado.materia);
+    var m = mods[estado.claseIndice];
+    subtituloHeader.textContent = "Clase " + (estado.claseIndice+1) + " — " + m.nombre;
+    var registros = estado.libro.clases[estado.claseIndice];
+
+    if (estado.libro.estudiantes.length === 0){
+      tarjeta.innerHTML = '<h2 class="seccion">'+m.icono+' Clase '+(estado.claseIndice+1)+': '+m.nombre+'</h2>' +
+        '<div class="aviso">Primero agrega estudiantes en la pestaña "👥 Estudiantes".</div>';
+      return;
+    }
+
+    var html = '<h2 class="seccion">'+m.icono+' Clase '+(estado.claseIndice+1)+': '+m.nombre+'</h2>' +
+      '<p class="desc">Registra, para cada estudiante, el nivel de pre-clase y CIPAS, el % de aciertos del juego, y el resultado de la evaluación corta o el test grupal.</p>';
+
+    estado.libro.estudiantes.forEach(function(est){
+      var r = registros[est.id] || {};
+      var notaPre = notaPorNivel(r.preclase);
+      var notaCipas = notaPorNivel(r.cipas);
+      var notaJue = notaJuego(r.juegoPct);
+      var notaPost = notaPostClase(r.postTipo || "corta", r.postAciertos);
+      html += '<div class="tarjeta-estudiante" data-est="'+est.id+'">' +
+        '<div class="nombre-est">'+est.nombre+'</div>' +
+        '<div class="campo-fila">' +
+          '<div><label>Pre-clase</label>'+selectNivelHtml("pre-"+est.id, r.preclase)+notaSpanHtml(notaPre)+'</div>' +
+          '<div><label>CIPAS</label>'+selectNivelHtml("cipas-"+est.id, r.cipas)+notaSpanHtml(notaCipas)+'</div>' +
+        '</div>' +
+        '<div class="campo-fila">' +
+          '<div><label>Juego (% de aciertos)</label><input class="campo-input" type="number" min="0" max="100" id="juego-'+est.id+'" value="'+(r.juegoPct!==undefined?r.juegoPct:"")+'" placeholder="Ej: 80">'+notaSpanHtml(notaJue)+'</div>' +
+          '<div><label>Post-clase</label>' +
+            '<select class="campo-select" id="tipo-'+est.id+'">'+
+              '<option value="corta"'+((r.postTipo||"corta")==="corta"?" selected":"")+'>Evaluación corta (de 5)</option>'+
+              '<option value="grupal"'+(r.postTipo==="grupal"?" selected":"")+'>Test grupal (de 10)</option>'+
+            '</select>' +
+            '<input class="campo-input" type="number" min="0" style="margin-top:6px;" id="aciertos-'+est.id+'" value="'+(r.postAciertos!==undefined?r.postAciertos:"")+'" placeholder="Aciertos">'+notaSpanHtml(notaPost)+
+          '</div>' +
+        '</div>' +
+      '</div>';
+    });
+    tarjeta.innerHTML = html;
+
+    estado.libro.estudiantes.forEach(function(est){
+      function actualizar(){
+        var r = registros[est.id] || {};
+        r.preclase = document.getElementById("pre-"+est.id).value || undefined;
+        r.cipas = document.getElementById("cipas-"+est.id).value || undefined;
+        var jv = document.getElementById("juego-"+est.id).value;
+        r.juegoPct = jv === "" ? undefined : Number(jv);
+        r.postTipo = document.getElementById("tipo-"+est.id).value;
+        var av = document.getElementById("aciertos-"+est.id).value;
+        r.postAciertos = av === "" ? undefined : Number(av);
+        registros[est.id] = r;
+        guardar();
+        pantallaClase(); // re-render para actualizar las notas mostradas
+      }
+      ["pre-","cipas-","tipo-"].forEach(function(pref){
+        document.getElementById(pref+est.id).addEventListener("change", actualizar);
+      });
+      ["juego-","aciertos-"].forEach(function(pref){
+        document.getElementById(pref+est.id).addEventListener("blur", actualizar);
+      });
+    });
+  }
+
+  // ---------- GUÍA DOCENTE ----------
+  function pantallaGuiaDocente(){
+    var datosCiclo = GUIA_DOCENTE[estado.materia][estado.ciclo];
+    var m = datosCiclo.modulos[estado.claseGuiaIndice];
+    subtituloHeader.textContent = "Guía Docente · " + NOMBRES_CICLO[estado.ciclo] + " · " + (estado.materia==="fisica"?"Física":"Matemáticas");
+
+    var pestañasClase = datosCiclo.modulos.map(function(mm, i){
+      var activo = i === estado.claseGuiaIndice ? " activo" : "";
+      return '<button data-guia-clase="'+i+'" class="chip-clase'+activo+'">'+mm.icono+' Clase '+(i+1)+'</button>';
+    }).join("");
+
+    var etiquetasMomento = ["Verificación pre-clase y activación","Explicación y ejemplo resuelto","Práctica guiada en CIPAS","Cierre gamificado","Cierre y asignación"];
+    var momentosHtml = m.momentos.map(function(rango, i){
+      var contenido = "";
+      if (i === 0){
+        contenido = '<p class="desc" style="margin:6px 0 0;">Pregunta de activación: "'+m.activacion+'"</p>';
+      } else if (i === 1){
+        contenido = '<ul style="margin:6px 0 0; padding-left:18px; font-size:13px;">' + m.teorico.map(function(t){ return '<li style="margin-bottom:4px;">'+t+'</li>'; }).join("") + '</ul>' +
+          '<p class="desc" style="margin:6px 0 0;"><b>Ejemplo:</b> '+m.ejemplo+'</p>';
+      } else if (i === 2){
+        contenido = '<ol style="margin:6px 0 0; padding-left:18px; font-size:13px;">' + m.practica.map(function(t){ return '<li style="margin-bottom:4px;">'+t+'</li>'; }).join("") + '</ol>' +
+          '<p class="desc" style="margin:6px 0 0;"><b>Dificultades comunes:</b></p>' +
+          '<ul style="margin:2px 0 0; padding-left:18px; font-size:13px;">' + m.dificultades.map(function(d){ return '<li style="margin-bottom:4px;">'+d+'</li>'; }).join("") + '</ul>';
+      } else if (i === 3){
+        contenido = '<p class="desc" style="margin:6px 0 0;">Estación "'+m.icono+' '+m.nombre+'" del juego "Expedición del Río" — recuerda pedirles nombre e identificación reales.</p>';
+      } else if (i === 4){
+        contenido = '<p class="desc" style="margin:6px 0 0;">Recursos para subir a Classroom:</p>' +
+          '<ul style="margin:2px 0 0; padding-left:18px; font-size:13px;">' + m.enlaces.map(function(en){ return '<li style="margin-bottom:4px;">'+en[0]+' — <span style="word-break:break-all;">'+en[1]+'</span></li>'; }).join("") + '</ul>';
+      }
+      return '<div style="margin-bottom:12px;"><div style="font-weight:700;color:var(--gold,var(--sol-fuerte));font-size:13.5px;">Momento '+(i+1)+' — '+etiquetasMomento[i]+' · Minuto '+rango[0]+' a '+rango[1]+' ('+(rango[1]-rango[0])+' min)</div>'+contenido+'</div>';
+    }).join("");
+
+    tarjeta.innerHTML =
+      '<h2 class="seccion">📘 Guía Docente</h2>' +
+      '<p class="desc">Plan de clase completo para consultar mientras registras las notas. Duración de cada clase en este ciclo: '+datosCiclo.duracionClase+'.</p>' +
+      '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">'+pestañasClase+'</div>' +
+      '<div class="tarjeta-estudiante" style="background:#fffdfa;">' +
+        '<div class="nombre-est" style="font-size:16px;">'+m.icono+' Clase '+(estado.claseGuiaIndice+1)+': '+m.nombre+'</div>' +
+        '<p class="desc" style="margin-bottom:8px;"><b>Estándar:</b> '+m.estandar+'</p>' +
+        '<p class="desc" style="margin-bottom:8px;"><b>Objetivo:</b> '+m.objetivo+'</p>' +
+        '<p class="desc" style="margin-bottom:12px;"><b>Materiales:</b> '+m.materiales.join(" · ")+'</p>' +
+        '<hr style="border:none;border-top:1px solid #e6dcc3;margin:10px 0;">' +
+        momentosHtml +
+      '</div>';
+
+    tarjeta.querySelectorAll("[data-guia-clase]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        estado.claseGuiaIndice = parseInt(btn.getAttribute("data-guia-clase"), 10);
+        pantallaGuiaDocente();
+      });
+    });
+  }
+
+  // ---------- ASISTENCIA ----------
+  function generarIdSesion(){ return "ses_" + Date.now() + "_" + Math.floor(Math.random()*10000); }
+
+  function resumenAsistencia(est){
+    var total = estado.libro.sesiones.length;
+    if (total === 0) return { asistio: 0, total: 0, pct: null };
+    var asistio = 0;
+    estado.libro.sesiones.forEach(function(s){
+      var reg = estado.libro.asistencia[s.id] || {};
+      if (reg[est.id] === true) asistio++;
+    });
+    return { asistio: asistio, total: total, pct: Math.round((asistio/total)*100) };
+  }
+
+  function pantallaAsistencia(){
+    subtituloHeader.textContent = NOMBRES_CICLO[estado.ciclo] + " · " + (estado.materia==="fisica"?"Física":"Matemáticas") + " · Asistencia";
+    var sesiones = estado.libro.sesiones;
+
+    if (!estado.sesionSeleccionada && sesiones.length){
+      estado.sesionSeleccionada = sesiones[sesiones.length-1].id;
+    }
+
+    var html = '<h2 class="seccion">🗓️ Asistencia a clases</h2>' +
+      '<p class="desc">Registra aquí cada clase que efectivamente se dicte (pueden ser más o menos de 5, según cómo vaya avanzando el ciclo). Luego marca quién asistió.</p>';
+
+    html += '<div class="aviso"><b>+ Registrar una nueva clase</b>' +
+      '<div class="campo-fila" style="margin-top:8px;">' +
+        '<div><label style="font-size:11px;font-weight:700;color:var(--selva);display:block;margin-bottom:3px;">Fecha</label><input class="campo-input" type="date" id="in-fecha-sesion"></div>' +
+        '<div><label style="font-size:11px;font-weight:700;color:var(--selva);display:block;margin-bottom:3px;">Nombre de la clase (opcional)</label><input class="campo-input" type="text" id="in-etiqueta-sesion" placeholder="Ej: Clase 6 - repaso"></div>' +
+      '</div>' +
+      '<button class="btn btn-sol btn-peque" id="btn-registrar-sesion" style="margin-top:8px;">+ Registrar clase</button></div>';
+
+    if (sesiones.length === 0){
+      html += '<div class="aviso">Aún no has registrado ninguna clase. Usa el formulario de arriba para registrar la primera.</div>';
+      tarjeta.innerHTML = html;
+      document.getElementById("btn-registrar-sesion").addEventListener("click", registrarSesion);
+      return;
+    }
+
+    html += '<label style="font-size:12px;font-weight:700;color:var(--selva);display:block;margin:14px 0 4px;">Marcando asistencia de:</label>' +
+      '<select class="campo-select" id="sel-sesion">' +
+      sesiones.map(function(s){
+        var etiqueta = (s.fecha ? s.fecha + " — " : "") + (s.etiqueta || "Clase sin nombre");
+        return '<option value="'+s.id+'"'+(s.id===estado.sesionSeleccionada?" selected":"")+'>'+etiqueta+'</option>';
+      }).join("") +
+      '</select>' +
+      '<button class="btn btn-fantasma btn-peque" id="btn-eliminar-sesion" style="margin-top:8px;">🗑️ Eliminar esta clase registrada</button>';
+
+    if (estado.libro.estudiantes.length === 0){
+      html += '<div class="aviso" style="margin-top:12px;">Agrega estudiantes en la pestaña "👥 Estudiantes" para poder marcar asistencia.</div>';
+      tarjeta.innerHTML = html;
+      document.getElementById("btn-registrar-sesion").addEventListener("click", registrarSesion);
+      document.getElementById("sel-sesion").addEventListener("change", function(){ estado.sesionSeleccionada = this.value; pantallaAsistencia(); });
+      document.getElementById("btn-eliminar-sesion").addEventListener("click", eliminarSesionActual);
+      return;
+    }
+
+    var registroSesion = estado.libro.asistencia[estado.sesionSeleccionada] || {};
+    html += '<div class="lista-estudiantes" style="margin-top:12px;">' +
+      estado.libro.estudiantes.map(function(est){
+        var presente = registroSesion[est.id] === true;
+        return '<div class="est-item"><span>'+est.nombre+'</span>' +
+          '<button class="btn btn-peque '+(presente ? "btn-sol" : "btn-fantasma")+'" data-est="'+est.id+'" style="min-width:110px;">'+(presente ? "✅ Presente" : "❌ Ausente")+'</button></div>';
+      }).join("") +
+    '</div>';
+
+    tarjeta.innerHTML = html;
+    document.getElementById("btn-registrar-sesion").addEventListener("click", registrarSesion);
+    document.getElementById("sel-sesion").addEventListener("change", function(){ estado.sesionSeleccionada = this.value; pantallaAsistencia(); });
+    document.getElementById("btn-eliminar-sesion").addEventListener("click", eliminarSesionActual);
+    tarjeta.querySelectorAll("[data-est]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        var idEst = btn.getAttribute("data-est");
+        var reg = estado.libro.asistencia[estado.sesionSeleccionada] || {};
+        reg[idEst] = !(reg[idEst] === true);
+        estado.libro.asistencia[estado.sesionSeleccionada] = reg;
+        guardar();
+        pantallaAsistencia();
+      });
+    });
+  }
+
+  function registrarSesion(){
+    var fecha = document.getElementById("in-fecha-sesion").value;
+    var etiqueta = document.getElementById("in-etiqueta-sesion").value.trim();
+    var numero = estado.libro.sesiones.length + 1;
+    var nueva = { id: generarIdSesion(), fecha: fecha || "", etiqueta: etiqueta || ("Clase " + numero) };
+    estado.libro.sesiones.push(nueva);
+    estado.sesionSeleccionada = nueva.id;
+    guardar();
+    pantallaAsistencia();
+  }
+
+  function eliminarSesionActual(){
+    if (!estado.sesionSeleccionada) return;
+    if (!confirm("¿Eliminar esta clase registrada? Se borrará la asistencia marcada para ella.")) return;
+    var idBorrar = estado.sesionSeleccionada;
+    estado.libro.sesiones = estado.libro.sesiones.filter(function(s){ return s.id !== idBorrar; });
+    delete estado.libro.asistencia[idBorrar];
+    estado.sesionSeleccionada = estado.libro.sesiones.length ? estado.libro.sesiones[estado.libro.sesiones.length-1].id : null;
+    guardar();
+    pantallaAsistencia();
+  }
+
+  // ---------- PANTALLA: PRODUCTO INTEGRADOR ----------
+  function pantallaProducto(){
+    subtituloHeader.textContent = "Producto integrador del periodo";
+    if (estado.libro.estudiantes.length === 0){
+      tarjeta.innerHTML = '<h2 class="seccion">🏆 Producto integrador</h2><div class="aviso">Primero agrega estudiantes en la pestaña "👥 Estudiantes".</div>';
+      return;
+    }
+    var criterios = [
+      { id:"comprension", etiqueta:"Comprensión de los conceptos" },
+      { id:"aplicacion", etiqueta:"Aplicación a situación real" },
+      { id:"presentacion", etiqueta:"Presentación y comunicación" },
+      { id:"colaborativo", etiqueta:"Trabajo colaborativo" }
+    ];
+    var html = '<h2 class="seccion">🏆 Producto integrador del periodo</h2>' +
+      '<p class="desc">Rúbrica 6: califica los 4 criterios. La nota final del producto es el promedio de los 4.</p>';
+
+    estado.libro.estudiantes.forEach(function(est){
+      var reg = estado.libro.producto[est.id] || {};
+      var notas = criterios.map(function(c){ return notaPorNivel(reg[c.id]); });
+      var notaFinal = promedio(notas);
+      html += '<div class="tarjeta-estudiante" data-est="'+est.id+'">' +
+        '<div class="nombre-est">'+est.nombre+'</div>';
+      criterios.forEach(function(c, i){
+        html += '<div style="margin-bottom:8px;"><label style="font-size:11px;font-weight:700;color:var(--selva);display:block;margin-bottom:3px;">'+c.etiqueta+'</label>'+selectNivelHtml("prod-"+c.id+"-"+est.id, reg[c.id])+'</div>';
+      });
+      html += notaSpanHtml(notaFinal) + '</div>';
+    });
+    tarjeta.innerHTML = html;
+
+    estado.libro.estudiantes.forEach(function(est){
+      criterios.forEach(function(c){
+        document.getElementById("prod-"+c.id+"-"+est.id).addEventListener("change", function(){
+          var reg = estado.libro.producto[est.id] || {};
+          reg[c.id] = this.value || undefined;
+          estado.libro.producto[est.id] = reg;
+          guardar();
+          pantallaProducto();
+        });
+      });
+    });
+  }
+
+  // ---------- PANTALLA: RESUMEN ----------
+  function calcularNotaFinal(est){
+    var notasPre = estado.libro.clases.map(function(c){ return notaPorNivel((c[est.id]||{}).preclase); });
+    var notasCipas = estado.libro.clases.map(function(c){ return notaPorNivel((c[est.id]||{}).cipas); });
+    var notasJuego = estado.libro.clases.map(function(c){ return notaJuego((c[est.id]||{}).juegoPct); });
+    var notasPost = estado.libro.clases.map(function(c){ var r=c[est.id]||{}; return notaPostClase(r.postTipo||"corta", r.postAciertos); });
+    var reg = estado.libro.producto[est.id] || {};
+    var notaProducto = promedio(["comprension","aplicacion","presentacion","colaborativo"].map(function(k){ return notaPorNivel(reg[k]); }));
+    var ajuste = estado.libro.autoeval[est.id] || 0;
+
+    var pre = promedio(notasPre), cipas = promedio(notasCipas), juego = promedio(notasJuego), post = promedio(notasPost);
+
+    var componentes = [
+      { valor: pre, peso: 0.25 },
+      { valor: cipas, peso: 0.15 },
+      { valor: juego, peso: 0.15 },
+      { valor: post, peso: 0.20 },
+      { valor: notaProducto, peso: 0.25 }
+    ];
+    var pesoTotal = 0, sumaTotal = 0;
+    componentes.forEach(function(c){ if (c.valor !== null){ sumaTotal += c.valor*c.peso; pesoTotal += c.peso; } });
+    var final = pesoTotal > 0 ? (sumaTotal/pesoTotal) + ajuste : null;
+    if (final !== null) final = Math.min(5.0, Math.max(1.0, final));
+    return { pre:pre, cipas:cipas, juego:juego, post:post, producto:notaProducto, ajuste:ajuste, final:final };
+  }
+
+  function fmt(n){ return n===null ? "—" : n.toFixed(2); }
+
+  function pantallaResumen(){
+    subtituloHeader.textContent = "Resumen — " + NOMBRES_CICLO[estado.ciclo] + " · " + (estado.materia==="fisica"?"Física":"Matemáticas");
+    if (estado.libro.estudiantes.length === 0){
+      tarjeta.innerHTML = '<h2 class="seccion">📋 Resumen</h2><div class="aviso">Primero agrega estudiantes en la pestaña "👥 Estudiantes".</div>';
+      return;
+    }
+    var filas = estado.libro.estudiantes.map(function(est){
+      var r = calcularNotaFinal(est);
+      var asis = resumenAsistencia(est);
+      var asisTxt = asis.total === 0 ? "—" : (asis.asistio + "/" + asis.total + " (" + asis.pct + "%)");
+      var claseAsis = asis.pct === null ? "" : (asis.pct >= 80 ? "final-verde" : (asis.pct >= 60 ? "" : "final-roja"));
+      var claseFinal = r.final === null ? "" : (r.final >= 3.0 ? "final-verde" : "final-roja");
+      return '<tr><td>'+est.nombre+'</td><td class="'+claseAsis+'">'+asisTxt+'</td><td>'+fmt(r.pre)+'</td><td>'+fmt(r.cipas)+'</td><td>'+fmt(r.juego)+'</td><td>'+fmt(r.post)+'</td><td>'+fmt(r.producto)+'</td><td>'+(r.ajuste?("+"+r.ajuste):"—")+'</td><td class="'+claseFinal+'">'+fmt(r.final)+'</td></tr>';
+    }).join("");
+
+    tarjeta.innerHTML =
+      '<h2 class="seccion">📋 Resumen de calificaciones</h2>' +
+      '<p class="desc">Nota final = Pre-clase×25% + CIPAS×15% + Juego×15% + Post-clase×20% + Producto×25%, + ajuste de autoevaluación. La asistencia se muestra aparte (clases asistidas / clases registradas) y no afecta automáticamente la nota — decide tú si la usas como criterio adicional.</p>' +
+      '<div style="overflow-x:auto;"><table class="resumen"><thead><tr><th>Estudiante</th><th>Asistencia</th><th>Pre-c.</th><th>CIPAS</th><th>Juego</th><th>Post-c.</th><th>Producto</th><th>Autoev.</th><th>Final</th></tr></thead><tbody>'+filas+'</tbody></table></div>' +
+      '<div class="fila-botones">' +
+        '<button class="btn btn-sol btn-peque" id="btn-exportar-csv">⬇️ Exportar CSV</button>' +
+        '<button class="btn btn-rio btn-peque" id="btn-exportar-json">💾 Respaldo (JSON)</button>' +
+        '<label class="btn btn-fantasma btn-peque" style="cursor:pointer;">📂 Importar respaldo<input type="file" id="in-importar" accept=".json" style="display:none;"></label>' +
+        '<button class="btn btn-fantasma btn-peque" id="btn-ajustar-autoeval">✏️ Ajustar autoevaluación</button>' +
+      '</div>';
+
+    document.getElementById("btn-exportar-csv").addEventListener("click", exportarCSV);
+    document.getElementById("btn-exportar-json").addEventListener("click", exportarJSON);
+    document.getElementById("in-importar").addEventListener("change", importarJSON);
+    document.getElementById("btn-ajustar-autoeval").addEventListener("click", pantallaAutoeval);
+  }
+
+  function pantallaAutoeval(){
+    subtituloHeader.textContent = "Ajuste por autoevaluación (Rúbrica 7)";
+    var html = '<h2 class="seccion">✏️ Ajuste por autoevaluación</h2>' +
+      '<p class="desc">Hasta +0.3 en casos donde la autorreflexión del estudiante lo justifique (ver Rúbrica 7 de la Guía de Calificación).</p>';
+    estado.libro.estudiantes.forEach(function(est){
+      var actual = estado.libro.autoeval[est.id] || 0;
+      html += '<div class="tarjeta-estudiante"><div class="nombre-est">'+est.nombre+'</div>' +
+        '<select class="campo-select" id="auto-'+est.id+'">' +
+          '<option value="0"'+(actual===0?" selected":"")+'>Sin ajuste (+0)</option>' +
+          '<option value="0.15"'+(actual===0.15?" selected":"")+'>Ajuste parcial (+0.15)</option>' +
+          '<option value="0.3"'+(actual===0.3?" selected":"")+'>Ajuste completo (+0.3)</option>' +
+        '</select></div>';
+    });
+    html += '<span class="enlace-volver" id="volver-resumen">← Volver al resumen</span>';
+    tarjeta.innerHTML = html;
+    estado.libro.estudiantes.forEach(function(est){
+      document.getElementById("auto-"+est.id).addEventListener("change", function(){
+        estado.libro.autoeval[est.id] = Number(this.value);
+        guardar();
+      });
+    });
+    document.getElementById("volver-resumen").addEventListener("click", pantallaResumen);
+  }
+
+  function exportarCSV(){
+    var filas = [["Estudiante","Clases asistidas","Clases registradas","% Asistencia","Pre-clase","CIPAS","Juego","Post-clase","Producto integrador","Ajuste autoeval.","NOTA FINAL"]];
+    estado.libro.estudiantes.forEach(function(est){
+      var r = calcularNotaFinal(est);
+      var asis = resumenAsistencia(est);
+      filas.push([est.nombre, asis.asistio, asis.total, asis.pct===null?"":asis.pct+"%", fmt(r.pre), fmt(r.cipas), fmt(r.juego), fmt(r.post), fmt(r.producto), r.ajuste, fmt(r.final)]);
+    });
+    var csv = filas.map(function(fila){ return fila.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(","); }).join("\n");
+    var blob = new Blob(["\uFEFF"+csv], { type:"text/csv;charset=utf-8;" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "notas_"+NOMBRES_CICLO[estado.ciclo].replace(/\s+/g,"_")+"_"+estado.materia+".csv";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function exportarJSON(){
+    var datosCompletos = {};
+    ["3","4","5","6"].forEach(function(c){
+      datosCompletos["libro_notas_"+c+"_matematicas"] = HAY_STORAGE ? localStorage.getItem("libro_notas_"+c+"_matematicas") : memoriaRespaldo["libro_notas_"+c+"_matematicas"];
+    });
+    ["5","6"].forEach(function(c){
+      datosCompletos["libro_notas_"+c+"_fisica"] = HAY_STORAGE ? localStorage.getItem("libro_notas_"+c+"_fisica") : memoriaRespaldo["libro_notas_"+c+"_fisica"];
+    });
+    var blob = new Blob([JSON.stringify(datosCompletos, null, 2)], { type:"application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "respaldo_libro_calificaciones.json";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function importarJSON(e){
+    var archivo = e.target.files[0];
+    if (!archivo) return;
+    var lector = new FileReader();
+    lector.onload = function(ev){
+      try{
+        var datos = JSON.parse(ev.target.result);
+        Object.keys(datos).forEach(function(clave){
+          if (datos[clave] !== null && datos[clave] !== undefined){
+            if (HAY_STORAGE) localStorage.setItem(clave, datos[clave]); else memoriaRespaldo[clave] = datos[clave];
+          }
+        });
+        alert("Respaldo importado correctamente. La página se va a recargar.");
+        estado.libro = cargarLibro(estado.ciclo, estado.materia);
+        pantallaResumen();
+      } catch(err){ alert("El archivo no parece ser un respaldo válido."); }
+    };
+    lector.readAsText(archivo);
+  }
+
+  // ---------- ARRANQUE ----------
+  pantallaCiclo();
+})();
+</script>
+</body>
+</html>
